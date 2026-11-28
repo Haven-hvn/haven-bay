@@ -230,10 +230,117 @@ export function App() {
         key = await unlockGate(r.gate, r.epoch);
         if (!key) return;
       }
-      notify(`Fetching ${r.cid?.slice(0, 14) || r.title} from gateway…`);
-      const resp = await fetch(r.downloadUrl);
-      if (!resp.ok) throw new Error(`Gateway returned HTTP ${resp.status}`);
-      let bytes: Uint8Array = new Uint8Array(await resp.arrayBuffer());
+      const cacheKey = r.cid
+        ? r.encrypted
+          ? `piece:${r.cid}`
+          : `fcid:${r.cid}`
+        : `url:${r.downloadUrl}`;
+
+      let rawBytes: Uint8Array | null = null;
+      if (bridgeRef.current?.connectedToHost) {
+        try {
+          const hit = await bridgeRef.current.mediaCacheGet(cacheKey);
+          if (hit?.bytes) {
+            rawBytes = new Uint8Array(hit.bytes);
+            notify(`Loaded ${r.title} from Haven OS shared cache…`);
+          }
+        } catch {
+          // Fall back to network fetch
+        }
+      }
+
+      if (!rawBytes) {
+        notify(`Fetching ${r.cid?.slice(0, 14) || r.title} from gateway…`);
+        const transferId = `hb-dl-${r.cid || r.entityKey}`;
+        const fromSource = r.encrypted ? 'Filecoin / IPFS (Sealed)' : 'IPFS Gateway';
+        bridgeRef.current?.reportTransfer({
+          id: transferId,
+          direction: 'download',
+          label: r.title,
+          from: fromSource,
+          to: 'Local Disk (Haven OS Cache)',
+          loaded: 0,
+          ...(r.sizeBytes ? { total: r.sizeBytes } : {}),
+          status: 'active',
+        });
+        try {
+          const resp = await fetch(r.downloadUrl);
+          if (!resp.ok) throw new Error(`Gateway returned HTTP ${resp.status}`);
+          const headerTotal = Number(resp.headers.get('content-length') || 0);
+          const total = headerTotal > 0 ? headerTotal : r.sizeBytes || undefined;
+
+          if (resp.body && bridgeRef.current?.connectedToHost) {
+            const reader = resp.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let loaded = 0;
+            let lastEmit = 0;
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                chunks.push(value);
+                loaded += value.byteLength;
+                const now = Date.now();
+                if (now - lastEmit >= 100) {
+                  lastEmit = now;
+                  bridgeRef.current.reportTransfer({
+                    id: transferId,
+                    direction: 'download',
+                    label: r.title,
+                    from: fromSource,
+                    to: 'Local Disk (Haven OS Cache)',
+                    loaded,
+                    ...(total ? { total } : {}),
+                    status: 'active',
+                  });
+                }
+              }
+            }
+            rawBytes = new Uint8Array(loaded);
+            let offset = 0;
+            for (const chunk of chunks) {
+              rawBytes.set(chunk, offset);
+              offset += chunk.byteLength;
+            }
+          } else {
+            rawBytes = new Uint8Array(await resp.arrayBuffer());
+          }
+
+          bridgeRef.current?.reportTransfer({
+            id: transferId,
+            direction: 'download',
+            label: r.title,
+            from: fromSource,
+            to: 'Local Disk (Haven OS Cache)',
+            loaded: rawBytes.byteLength,
+            total: rawBytes.byteLength,
+            status: 'done',
+          });
+        } catch (err) {
+          bridgeRef.current?.reportTransfer({
+            id: transferId,
+            direction: 'download',
+            label: r.title,
+            status: 'error',
+            detail: err instanceof Error ? err.message : String(err),
+          });
+          throw err;
+        }
+        if (bridgeRef.current?.connectedToHost) {
+          const cacheBuf = new ArrayBuffer(rawBytes.byteLength);
+          new Uint8Array(cacheBuf).set(rawBytes);
+          void bridgeRef.current
+            .mediaCachePut({
+              key: cacheKey,
+              bytes: cacheBuf,
+              mimeType: r.mimeType || 'application/octet-stream',
+              encrypted: Boolean(r.encrypted),
+            })
+            .catch(() => undefined);
+        }
+      }
+
+      let bytes: Uint8Array = rawBytes;
       if (r.encrypted && key) {
         bytes = await decryptBytesAesGcm(bytes, key);
       }
@@ -288,16 +395,81 @@ export function App() {
       return;
     }
     setBusyStep('Step 2: Pinning to Filecoin Onchain Cloud (Synapse)…');
+    const transferId = `hb-ul-${Date.now().toString(36)}`;
+    const uploadLabel = title || file?.name || 'Haven Release';
+    bridgeRef.current?.reportTransfer({
+      id: transferId,
+      direction: 'upload',
+      label: uploadLabel,
+      from: 'The Haven Bay',
+      to: 'Filecoin Synapse',
+      loaded: 0,
+      total: sealed.ciphertextBytes.byteLength,
+      status: 'active',
+      detail: `Uploading ${fmtSize(sealed.ciphertextBytes.byteLength)}…`,
+    });
     try {
       const res = await pinToFilecoinSynapse({
         provider: providerRef.current,
         address: walletAddr,
         bytes: sealed.ciphertextBytes,
-        onStatus: (m) => setBusyStep(m),
+        onProgress: (loaded, total) => {
+          bridgeRef.current?.reportTransfer({
+            id: transferId,
+            direction: 'upload',
+            label: uploadLabel,
+            from: 'The Haven Bay',
+            to: 'Filecoin Synapse',
+            loaded,
+            total,
+            status: 'active',
+          });
+        },
+        onStatus: (m) => {
+          setBusyStep(m);
+          bridgeRef.current?.reportTransfer({
+            id: transferId,
+            direction: 'upload',
+            label: uploadLabel,
+            from: 'The Haven Bay',
+            to: 'Filecoin Synapse',
+            status: 'active',
+            detail: m,
+          });
+        },
       });
       setCid(res.pieceCid);
+      bridgeRef.current?.reportTransfer({
+        id: transferId,
+        direction: 'upload',
+        label: uploadLabel,
+        from: 'The Haven Bay',
+        to: 'Filecoin Synapse',
+        loaded: sealed.ciphertextBytes.byteLength,
+        total: sealed.ciphertextBytes.byteLength,
+        status: 'done',
+      });
+      if (bridgeRef.current?.connectedToHost && sealed.ciphertextBytes.byteLength > 0) {
+        const cacheBuf = new ArrayBuffer(sealed.ciphertextBytes.byteLength);
+        new Uint8Array(cacheBuf).set(sealed.ciphertextBytes);
+        void bridgeRef.current
+          .mediaCachePut({
+            key: `piece:${res.pieceCid}`,
+            bytes: cacheBuf,
+            mimeType: file?.type || 'application/octet-stream',
+            encrypted: gated,
+          })
+          .catch(() => undefined);
+      }
       notify(`Pinned to Filecoin: ${res.pieceCid.slice(0, 16)}…`);
     } catch (err) {
+      bridgeRef.current?.reportTransfer({
+        id: transferId,
+        direction: 'upload',
+        label: uploadLabel,
+        status: 'error',
+        detail: err instanceof Error ? err.message : 'Synapse upload failed',
+      });
       notify(err instanceof Error ? err.message : 'Synapse upload failed');
     } finally {
       setBusyStep(null);

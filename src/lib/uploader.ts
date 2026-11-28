@@ -216,6 +216,7 @@ export async function pinToFilecoinSynapse(params: {
   address: string;
   bytes: Uint8Array;
   onStatus?: (msg: string) => void;
+  onProgress?: (loaded: number, total: number) => void;
 }): Promise<{ pieceCid: string; size: number }> {
   params.onStatus?.('Initializing Filecoin Onchain Cloud (Synapse SDK)…');
   const synapse = await Synapse.create({
@@ -225,8 +226,24 @@ export async function pinToFilecoinSynapse(params: {
     withCDN: true,
     source: 'haven-bay',
   });
-  params.onStatus?.(`Seeding ${params.bytes.byteLength.toLocaleString()} bytes to Filecoin…`);
-  const res = await synapse.storage.upload(params.bytes);
+  const total = params.bytes.byteLength;
+  params.onStatus?.(`Seeding ${total.toLocaleString()} bytes to Filecoin…`);
+  params.onProgress?.(0, total);
+  const res = await synapse.storage.upload(params.bytes, {
+    onProgress: (uploadedBytes: number) => {
+      const loaded = typeof uploadedBytes === 'number' ? Math.min(uploadedBytes, total) : 0;
+      params.onProgress?.(loaded, total);
+    },
+    onPullProgress: () => {
+      params.onStatus?.('Replicating to secondary Filecoin provider…');
+    },
+    onPiecesAdded: () => {
+      params.onStatus?.('Committing piece on-chain…');
+    },
+    onPiecesConfirmed: () => {
+      params.onStatus?.('Confirmed on Filecoin!');
+    },
+  } as never);
   const pieceCid = String(
     (res as unknown as { pieceCid?: unknown; commp?: unknown }).pieceCid ??
       (res as unknown as { commp?: unknown }).commp ??
