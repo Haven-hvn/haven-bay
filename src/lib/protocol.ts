@@ -5,9 +5,16 @@ import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { IDL } from '@icp-sdk/core/candid';
 import { DerivedPublicKey, EncryptedVetKey, TransportSecretKey } from '@icp-sdk/vetkeys';
 import { createPublicClient as createEvmClient, formatUnits, http, type Address } from 'viem';
-import { decryptFileFee, isFeeEnvelope } from './fee';
+import { decryptFileFee } from './fee';
 
 export { decryptFileFee, decryptFileFeeRange, deriveFeeKid, encryptFileFee, isFeeEnvelope } from './fee';
+export {
+  closeFeeStreamSession,
+  ensureFeeStreamServiceWorker,
+  FeeStreamingSession,
+  HttpRangeSource,
+  registerFeeStreamSession,
+} from './feeStream';
 
 export type ReleaseCategory = 'audio' | 'video' | 'game' | 'file' | 'other';
 
