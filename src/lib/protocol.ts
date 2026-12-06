@@ -473,16 +473,5 @@ export async function unlockGateStandalone(params: {
 }
 
 export async function decryptBytesAesGcm(ciphertext: Uint8Array, rawKey: Uint8Array): Promise<Uint8Array> {
-  if (isFeeEnvelope(ciphertext)) {
-    return decryptFileFee(ciphertext, rawKey);
-  }
-  const keyBuf = new ArrayBuffer(rawKey.byteLength);
-  new Uint8Array(keyBuf).set(rawKey);
-  const aesKey = await crypto.subtle.importKey('raw', keyBuf, { name: 'AES-GCM' }, false, ['decrypt']);
-  const ivBuf = new ArrayBuffer(12);
-  new Uint8Array(ivBuf).set(ciphertext.subarray(0, 12));
-  const bodyBuf = new ArrayBuffer(ciphertext.byteLength - 12);
-  new Uint8Array(bodyBuf).set(ciphertext.subarray(12));
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBuf }, aesKey, bodyBuf);
-  return new Uint8Array(plain);
+  return decryptFileFee(ciphertext, rawKey);
 }
