@@ -5,6 +5,9 @@ import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { IDL } from '@icp-sdk/core/candid';
 import { DerivedPublicKey, EncryptedVetKey, TransportSecretKey } from '@icp-sdk/vetkeys';
 import { createPublicClient as createEvmClient, formatUnits, http, type Address } from 'viem';
+import { decryptFileFee, isFeeEnvelope } from './fee';
+
+export { decryptFileFee, decryptFileFeeRange, deriveFeeKid, encryptFileFee, isFeeEnvelope } from './fee';
 
 export type ReleaseCategory = 'audio' | 'video' | 'game' | 'file' | 'other';
 
@@ -470,6 +473,9 @@ export async function unlockGateStandalone(params: {
 }
 
 export async function decryptBytesAesGcm(ciphertext: Uint8Array, rawKey: Uint8Array): Promise<Uint8Array> {
+  if (isFeeEnvelope(ciphertext)) {
+    return decryptFileFee(ciphertext, rawKey);
+  }
   const keyBuf = new ArrayBuffer(rawKey.byteLength);
   new Uint8Array(keyBuf).set(rawKey);
   const aesKey = await crypto.subtle.importKey('raw', keyBuf, { name: 'AES-GCM' }, false, ['decrypt']);

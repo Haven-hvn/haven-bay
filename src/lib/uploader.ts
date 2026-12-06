@@ -8,6 +8,7 @@ import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { IDL } from '@icp-sdk/core/candid';
 import { DerivedPublicKey, IbeCiphertext, IbeIdentity, IbeSeed } from '@icp-sdk/vetkeys';
 import { custom, type Address } from 'viem';
+import { deriveFeeKid, encryptFileFee } from './fee';
 import { chainVariantFor, type BayConfig, type Eip1193Provider } from './protocol';
 
 export type HavenUploadGroup =
@@ -121,25 +122,22 @@ export async function sealUploadFile(
 
   if (draft.gated) {
     const rawKey = crypto.getRandomValues(new Uint8Array(32));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const keyBuf = new ArrayBuffer(32);
-    new Uint8Array(keyBuf).set(rawKey);
-    const ivBuf = new ArrayBuffer(12);
-    new Uint8Array(ivBuf).set(iv);
+    const tokenAddr = draft.tokenAddress.trim();
+    const thresholdStr = draft.threshold.trim() || '1';
+    let kid: Uint8Array | undefined;
+    if (tokenAddr) {
+      const identityStr = `accessol_v3:${chainVariant}:${tokenAddr.toLowerCase()}:${thresholdStr}:${epoch}`;
+      const derivationInput = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identityStr)));
+      kid = await deriveFeeKid(derivationInput);
+    }
+    ciphertextBytes = await encryptFileFee(new Uint8Array(plainBuf), rawKey, kid ? { kid } : undefined);
 
-    const aesKey = await crypto.subtle.importKey('raw', keyBuf, { name: 'AES-GCM' }, false, ['encrypt']);
-    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: ivBuf }, aesKey, plainBuf));
-    ciphertextBytes = new Uint8Array(12 + enc.byteLength);
-    ciphertextBytes.set(iv, 0);
-    ciphertextBytes.set(enc, 12);
-    ivBase64 = toBase64(iv);
-
-    if (draft.tokenAddress.trim()) {
+    if (tokenAddr) {
       ibeWrappedKeyBase64 = await tryIbeWrapKey(
         config,
         chainVariant,
-        draft.tokenAddress.trim(),
-        draft.threshold.trim() || '1',
+        tokenAddr,
+        thresholdStr,
         epoch,
         rawKey,
       );

@@ -15,6 +15,7 @@
     "@filoz/synapse-sdk": "3.0.1",
     "@icp-sdk/core": "6.1.2",
     "@icp-sdk/vetkeys": "0.7.0",
+    "filecoin-encryption-envelope": "^0.1.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.58.6"
