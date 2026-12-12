@@ -605,7 +605,7 @@ export function App() {
               </label>
             </div>
 
-            {scanError && <div className="bay-alert">The file shelf said: {scanError}</div>}
+            {scanError && <div className="bay-alert" role="alert">The file shelf said: {scanError}</div>}
 
             <table className="bay-table">
               <thead>
@@ -830,9 +830,9 @@ export function App() {
               </div>
             )}
 
-            {busyStep && <div className="bay-alert info">{busyStep}</div>}
+            {busyStep && <div className="bay-alert info" role="status">{busyStep}</div>}
             {publishedKey && (
-              <div className="bay-alert ok">
+              <div className="bay-alert ok" role="status">
                 ✓ It&apos;s on the shared shelf! It should now show up in this desktop&apos;s apps.
               </div>
             )}
