@@ -959,7 +959,7 @@ export function App() {
         )}
       </main>
 
-      {toast && <div className="bay-toast">{toast}</div>}
+      {toast && <div className="bay-toast" role="status">{toast}</div>}
     </div>
   );
 }
