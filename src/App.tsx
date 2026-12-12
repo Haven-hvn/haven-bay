@@ -545,7 +545,7 @@ export function App() {
         </nav>
 
         <div className="bay-status">
-          {osBridgeActive && <span className="bay-pill ok" title="Connected to the desktop — unlocks are shared">● DESKTOP ✓</span>}
+          {osBridgeActive ? <span className="bay-pill ok" title="Connected to the desktop — unlocks are shared">● DESKTOP ✓</span> : <span className="bay-pill" title="You're viewing this app on its own. Open it inside Desktop 98 and your wallet and unlocks are shared with the other apps.">○ desktop link off</span>}
           <span className="bay-pill" title={config.arkivRpcUrl}>
             {config.arkivPreset.toUpperCase()}
             {blockNumber ? ` #${blockNumber}` : ''}

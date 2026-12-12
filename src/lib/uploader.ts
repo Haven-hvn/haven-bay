@@ -300,7 +300,7 @@ export async function publishToArkiv(params: {
     if (params.sealed.epoch != null) values.gate_epoch = params.sealed.epoch;
   }
 
-  params.onStatus?.('Awaiting wallet signature to index entity on Arkiv OP L3…');
+  params.onStatus?.('Waiting for your wallet signature…');
   const res = await (
     walletClient as unknown as {
       createEntity: (
