@@ -216,7 +216,7 @@ export async function pinToFilecoinSynapse(params: {
   onStatus?: (msg: string) => void;
   onProgress?: (loaded: number, total: number) => void;
 }): Promise<{ pieceCid: string; size: number }> {
-  params.onStatus?.('Initializing Filecoin Onchain Cloud (Synapse SDK)…');
+  params.onStatus?.('Getting storage ready…');
   const synapse = await Synapse.create({
     account: params.address as Address,
     transport: custom(params.provider as never),
@@ -225,7 +225,7 @@ export async function pinToFilecoinSynapse(params: {
     source: 'haven-bay',
   });
   const total = params.bytes.byteLength;
-  params.onStatus?.(`Seeding ${total.toLocaleString()} bytes to Filecoin…`);
+  params.onStatus?.(`Storing your file (${total.toLocaleString()} bytes)…`);
   params.onProgress?.(0, total);
   const res = await synapse.storage.upload(params.bytes, {
     onProgress: (uploadedBytes: number) => {
@@ -233,13 +233,13 @@ export async function pinToFilecoinSynapse(params: {
       params.onProgress?.(loaded, total);
     },
     onPullProgress: () => {
-      params.onStatus?.('Replicating to secondary Filecoin provider…');
+      params.onStatus?.('Saving a backup copy…');
     },
     onPiecesAdded: () => {
-      params.onStatus?.('Committing piece on-chain…');
+      params.onStatus?.('Confirming on the storage network…');
     },
     onPiecesConfirmed: () => {
-      params.onStatus?.('Confirmed on Filecoin!');
+      params.onStatus?.('Stored online ✓');
     },
   } as never);
   const pieceCid = String(
@@ -260,7 +260,7 @@ export async function publishToArkiv(params: {
   onStatus?: (msg: string) => void;
 }): Promise<{ entityKey: string }> {
   const chain = rabdi({ accessKey: params.config.arkivAccessKey || '' });
-  params.onStatus?.(`Switching wallet to Arkiv (${chain.name})…`);
+  params.onStatus?.(`Switching your wallet to ${chain.name}…`);
   try {
     await params.provider.request({
       method: 'wallet_switchEthereumChain',
