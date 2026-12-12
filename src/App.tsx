@@ -722,8 +722,9 @@ export function App() {
             </p>
 
             <div className="bay-form">
-              <label>What kind of file is it?</label>
+              <label htmlFor="bay-grp">What kind of file is it?</label>
               <select
+                id="bay-grp"
                 value={grp}
                 onChange={(e) => setGrp(e.target.value as HavenUploadGroup)}
               >
@@ -733,8 +734,9 @@ export function App() {
                 <option value="haven.file.full">Other file → My Files</option>
               </select>
 
-              <label>Choose the file</label>
+              <label htmlFor="bay-file">Choose the file</label>
               <input
+                id="bay-file"
                 type="file"
                 onChange={(e) => {
                   const f = e.target.files?.[0] ?? null;
@@ -752,20 +754,20 @@ export function App() {
                 }}
               />
 
-              <label>Name it</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give it a clear name" />
+              <label htmlFor="bay-title">Name it</label>
+              <input id="bay-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give it a clear name" />
 
-              <label>Your name or handle</label>
-              <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Creator handle or 0x…" />
+              <label htmlFor="bay-artist">Your name or handle</label>
+              <input id="bay-artist" value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Creator handle or 0x…" />
 
-              <label>Series or folder (optional)</label>
-              <input value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="e.g. Friday Mixes" />
+              <label htmlFor="bay-album">Series or folder (optional)</label>
+              <input id="bay-album" value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="e.g. Friday Mixes" />
 
-              <label>Tags</label>
-              <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+              <label htmlFor="bay-tags">Tags</label>
+              <input id="bay-tags" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
 
-              <label>Description (optional)</label>
-              <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <label htmlFor="bay-desc">Description (optional)</label>
+              <textarea id="bay-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
 
               <label>Who can open it?</label>
               <label className="bay-check">
@@ -775,8 +777,8 @@ export function App() {
 
               {gated && (
                 <>
-                  <label>Token's network</label>
-                  <select value={chainId} onChange={(e) => setChainId(Number(e.target.value))}>
+                  <label htmlFor="bay-chain">Token's network</label>
+                  <select id="bay-chain" value={chainId} onChange={(e) => setChainId(Number(e.target.value))}>
                     {Object.values(CHAINS).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -784,16 +786,17 @@ export function App() {
                     ))}
                   </select>
 
-                  <label>Token address</label>
+                  <label htmlFor="bay-token">Token address</label>
                   <input
+                    id="bay-token"
                     className="bay-mono"
                     value={tokenAddress}
                     onChange={(e) => setTokenAddress(e.target.value)}
                     placeholder="Paste the token address (0x…)"
                   />
 
-                  <label>How many must they hold?</label>
-                  <input className="bay-mono" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+                  <label htmlFor="bay-threshold">How many must they hold?</label>
+                  <input id="bay-threshold" className="bay-mono" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
                 </>
               )}
             </div>
@@ -816,8 +819,9 @@ export function App() {
 
             {sealed && (
               <div className="bay-form" style={{ marginTop: 10 }}>
-                <label>Stored file ID</label>
+                <label htmlFor="bay-cid">Stored file ID</label>
                 <input
+                  id="bay-cid"
                   className="bay-mono"
                   value={cid}
                   onChange={(e) => setCid(e.target.value)}
@@ -909,8 +913,9 @@ export function App() {
           <div className="bay-panel">
             <h2>Settings (advanced)</h2>
             <div className="bay-form">
-              <label>File shelf</label>
+              <label htmlFor="bay-preset">File shelf</label>
               <select
+                id="bay-preset"
                 value={config.arkivPreset}
                 onChange={(e) => {
                   const p = e.target.value as BayConfig['arkivPreset'];
@@ -930,22 +935,25 @@ export function App() {
                 <option value="custom">Custom address</option>
               </select>
 
-              <label>File shelf address</label>
+              <label htmlFor="bay-rpc">File shelf address</label>
               <input
+                id="bay-rpc"
                 className="bay-mono"
                 value={config.arkivRpcUrl}
                 onChange={(e) => updateConfig({ arkivPreset: 'custom', arkivRpcUrl: e.target.value })}
               />
 
-              <label>File server gateway</label>
+              <label htmlFor="bay-gateway">File server gateway</label>
               <input
+                id="bay-gateway"
                 className="bay-mono"
                 value={config.ipfsGateway}
                 onChange={(e) => updateConfig({ ipfsGateway: e.target.value })}
               />
 
-              <label>Unlock helper address</label>
+              <label htmlFor="bay-canister">Unlock helper address</label>
               <input
+                id="bay-canister"
                 className="bay-mono"
                 value={config.aolCanisterId}
                 onChange={(e) => updateConfig({ aolCanisterId: e.target.value })}
