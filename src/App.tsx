@@ -540,7 +540,7 @@ export function App() {
           <ShipLogo />
           <div>
             <h1>Share Files</h1>
-            <div className="bay-tagline">Send a file to the shared shelf — open to everyone, or locked for token holders</div>
+            <div className="bay-tagline">Open to everyone, or locked for token holders</div>
           </div>
         </div>
 

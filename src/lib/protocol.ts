@@ -265,7 +265,7 @@ export async function scanArkivReleases(config: BayConfig): Promise<{
         entityKey,
         grp,
         category,
-        title: String(payload.title || payload.name || attrs.title || `Haven Release ${entityKey.slice(0, 10)}`),
+        title: String(payload.title || payload.name || attrs.title || `Shared file ${entityKey.slice(0, 10)}`),
         description: String(payload.description || payload.caption || ''),
         uploader,
         cid,
