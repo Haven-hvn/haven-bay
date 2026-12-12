@@ -605,7 +605,16 @@ export function App() {
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="bay-empty">
-                      {scanning ? 'Looking for shared files…' : 'Nothing matches. Share the first file from the “Share a File” tab!'}
+                      {scanning ? (
+                        'Looking for shared files…'
+                      ) : (
+                        <>
+                          Nothing matches here yet.{' '}
+                          <button className="bay-btn bay-btn-xs bay-btn-primary" onClick={() => setTab('upload')}>
+                            ▲ Share the first file
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ) : (
