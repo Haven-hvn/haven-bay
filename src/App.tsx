@@ -252,7 +252,7 @@ export function App() {
       if (!rawBytes) {
         notify(`Fetching ${r.title}…`);
         const transferId = `hb-dl-${r.cid || r.entityKey}`;
-        const fromSource = r.encrypted ? 'Filecoin / IPFS (Sealed)' : 'IPFS Gateway';
+        const fromSource = r.encrypted ? 'Shared shelf (locked file)' : 'Shared shelf';
         bridgeRef.current?.reportTransfer({
           id: transferId,
           direction: 'download',
@@ -402,7 +402,7 @@ export function App() {
       direction: 'upload',
       label: uploadLabel,
       from: 'Share Files',
-      to: 'Filecoin Synapse',
+      to: 'The shared shelf',
       loaded: 0,
       total: sealed.ciphertextBytes.byteLength,
       status: 'active',
@@ -419,7 +419,7 @@ export function App() {
             direction: 'upload',
             label: uploadLabel,
             from: 'Share Files',
-            to: 'Filecoin Synapse',
+            to: 'The shared shelf',
             loaded,
             total,
             status: 'active',
@@ -432,7 +432,7 @@ export function App() {
             direction: 'upload',
             label: uploadLabel,
             from: 'Share Files',
-            to: 'Filecoin Synapse',
+            to: 'The shared shelf',
             status: 'active',
             detail: m,
           });
@@ -444,7 +444,7 @@ export function App() {
         direction: 'upload',
         label: uploadLabel,
         from: 'Share Files',
-        to: 'Filecoin Synapse',
+        to: 'The shared shelf',
         loaded: sealed.ciphertextBytes.byteLength,
         total: sealed.ciphertextBytes.byteLength,
         status: 'done',
@@ -468,7 +468,7 @@ export function App() {
         direction: 'upload',
         label: uploadLabel,
         status: 'error',
-        detail: err instanceof Error ? err.message : 'Synapse upload failed',
+        detail: err instanceof Error ? err.message : 'Storing online failed',
       });
       notify(err instanceof Error ? err.message : 'Storing online failed');
     } finally {
