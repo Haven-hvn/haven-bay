@@ -596,7 +596,7 @@ export function App() {
                 onChange={(e) => setSearch(e.target.value)}
               />
               <button className="bay-btn" onClick={() => void refresh()}>
-                {scanning ? 'Looking…' : '↻ Sync'}
+                {scanning ? 'Looking…' : '↻ Look again'}
               </button>
               <button className="bay-btn bay-btn-primary" onClick={() => setTab('upload')}>
                 ▲ Share a file
@@ -616,7 +616,7 @@ export function App() {
               </label>
             </div>
 
-            {scanError && <div className="bay-alert" role="alert">The file shelf said: {scanError}</div>}
+            {scanError && <div className="bay-alert" role="alert">Couldn&apos;t reach the file shelf — try Look again.</div>}
 
             <table className="bay-table">
               <thead>
@@ -662,9 +662,6 @@ export function App() {
                                     ? 'File'
                                     : 'Other'}
                           </strong>
-                          <div className="bay-grp" title={r.grp}>
-                            {r.grp.replace('haven.', '').replaceAll('.', ' · ')}
-                          </div>
                         </td>
                         <td>
                           <div className="bay-title-row">
