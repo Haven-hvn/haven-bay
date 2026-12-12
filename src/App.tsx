@@ -545,16 +545,16 @@ export function App() {
         </div>
 
         <nav className="bay-nav">
-          <button className={tab === 'browse' ? 'active' : ''} onClick={() => setTab('browse')}>
+          <button className={tab === 'browse' ? 'active' : ''} aria-pressed={tab === 'browse'} onClick={() => setTab('browse')}>
             Browse Files ({releases.length})
           </button>
-          <button className={tab === 'upload' ? 'active' : ''} onClick={() => setTab('upload')}>
+          <button className={tab === 'upload' ? 'active' : ''} aria-pressed={tab === 'upload'} onClick={() => setTab('upload')}>
             ▲ Share a File
           </button>
-          <button className={tab === 'daos' ? 'active' : ''} onClick={() => setTab('daos')}>
+          <button className={tab === 'daos' ? 'active' : ''} aria-pressed={tab === 'daos'} onClick={() => setTab('daos')}>
             Locked Folders ({daos.length})
           </button>
-          <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>
+          <button className={tab === 'settings' ? 'active' : ''} aria-pressed={tab === 'settings'} onClick={() => setTab('settings')}>
             Settings
           </button>
         </nav>
