@@ -536,7 +536,7 @@ export function App() {
   return (
     <div className="bay-app">
       <header className="bay-header">
-        <div className="bay-brand" onClick={() => setTab('browse')}>
+        <div className="bay-brand" role="button" tabIndex={0} aria-label="Share Files — browse files" onClick={() => setTab('browse')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTab('browse'); } }}>
           <ShipLogo />
           <div>
             <h1>Share Files</h1>
