@@ -103,6 +103,17 @@ export function App() {
   const [busyStep, setBusyStep] = useState<string | null>(null);
   const [publishedKey, setPublishedKey] = useState<string | null>(null);
 
+  const plainErr = (err: unknown, fallback: string) => {
+    const raw = err instanceof Error ? err.message : fallback;
+    const lower = raw.toLowerCase();
+    if (lower.includes('user rejected') || lower.includes('user denied') || lower.includes('rejected the request')) {
+      return 'Cancelled — nothing was signed.';
+    }
+    if (lower.includes('insufficient funds')) return 'Not enough funds — add funds and try again.';
+    const first = raw.split('\n').find((l) => l.trim().length > 0) ?? raw;
+    return first.length > 120 ? `${first.slice(0, 120)}…` : first;
+  };
+
   const notify = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 3600);
@@ -187,7 +198,7 @@ export function App() {
         notify(`Connected ${shortAddr(accs[0])}`);
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Wallet connection failed');
+      notify(plainErr(err, 'Wallet connection failed'));
     }
   };
 
@@ -229,7 +240,7 @@ export function App() {
       notify('Unlocked! Locked files from that folder now open.');
       return rawKey;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Unlock failed');
+      notify(plainErr(err, 'Unlock failed'));
       return null;
     }
   };
@@ -337,7 +348,7 @@ export function App() {
             direction: 'download',
             label: r.title,
             status: 'error',
-            detail: err instanceof Error ? err.message : String(err),
+            detail: plainErr(err, 'Download failed'),
           });
           throw err;
         }
@@ -368,7 +379,7 @@ export function App() {
       a.click();
       notify(`Saved ${r.title} to your device${r.encrypted ? ' (unlocked as it downloaded)' : ''}.`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Download failed');
+      notify(plainErr(err, 'Download failed'));
     }
   };
 
@@ -397,7 +408,7 @@ export function App() {
       setPublishedKey(null);
       notify(`Prepared ${file.name} (${s.ciphertextBytes.byteLength.toLocaleString()} bytes).`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Preparing the file failed');
+      notify(plainErr(err, 'Preparing the file failed'));
     } finally {
       setBusyStep(null);
     }
@@ -483,9 +494,9 @@ export function App() {
         direction: 'upload',
         label: uploadLabel,
         status: 'error',
-        detail: err instanceof Error ? err.message : 'Storing online failed',
+        detail: plainErr(err, 'Storing online failed'),
       });
-      notify(err instanceof Error ? err.message : 'Storing online failed');
+      notify(plainErr(err, 'Storing online failed'));
     } finally {
       setBusyStep(null);
     }
@@ -511,7 +522,7 @@ export function App() {
       notify(`It's on the shared shelf ✓`);
       await refresh();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Listing on the shelf failed');
+      notify(plainErr(err, 'Listing on the shelf failed'));
     } finally {
       setBusyStep(null);
     }
