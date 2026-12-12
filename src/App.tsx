@@ -179,7 +179,7 @@ export function App() {
         return;
       }
       const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
-      if (!eth) throw new Error('No EVM wallet detected.');
+      if (!eth) throw new Error('No wallet found — install MetaMask or Rabby, or connect one on the desktop.');
       const accs = (await eth.request({ method: 'eth_requestAccounts' })) as string[];
       if (accs[0]) {
         providerRef.current = eth;
