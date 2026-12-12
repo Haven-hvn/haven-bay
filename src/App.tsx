@@ -159,7 +159,7 @@ export function App() {
         if (accs[0]) {
           providerRef.current = bridgeRef.current.provider as unknown as Eip1193Provider;
           setWalletAddr(accs[0].toLowerCase());
-          notify(`Attached via Haven OS Shared Wallet (${shortAddr(accs[0])})`);
+          notify(`Connected (${shortAddr(accs[0])}) — sharing with the desktop wallet.`);
         }
         return;
       }
@@ -179,7 +179,7 @@ export function App() {
   const unlockGate = async (gate: NonNullable<BayRelease['gate']>, epoch?: number): Promise<Uint8Array | null> => {
     if (keyring[gate.gateId]) return keyring[gate.gateId];
     if (!walletAddr || !providerRef.current) {
-      notify('Connect your wallet first to unlock VetKD gates.');
+      notify('Connect your wallet first to unlock locked folders.');
       return null;
     }
     try {
@@ -211,17 +211,17 @@ export function App() {
         rawKey = res.rawKey;
       }
       setKeyring((prev) => ({ ...prev, [gate.gateId]: rawKey }));
-      notify(`Unlocked DataDAO gate ${gate.gateId} via Haven-AOL VetKD!`);
+      notify('Unlocked! Locked files from that folder now open.');
       return rawKey;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'VetKD unlock failed');
+      notify(err instanceof Error ? err.message : 'Unlock failed');
       return null;
     }
   };
 
   const handleDownload = async (r: BayRelease) => {
     if (!r.downloadUrl) {
-      notify('No Filecoin/IPFS CID attached to this release.');
+      notify('This file has no stored copy attached yet.');
       return;
     }
     try {
@@ -242,7 +242,7 @@ export function App() {
           const hit = await bridgeRef.current.mediaCacheGet(cacheKey);
           if (hit?.bytes) {
             rawBytes = new Uint8Array(hit.bytes);
-            notify(`Loaded ${r.title} from Haven OS shared cache…`);
+            notify(`Loaded ${r.title} from this device's saved files…`);
           }
         } catch {
           // Fall back to network fetch
@@ -250,7 +250,7 @@ export function App() {
       }
 
       if (!rawBytes) {
-        notify(`Fetching ${r.cid?.slice(0, 14) || r.title} from gateway…`);
+        notify(`Fetching ${r.title}…`);
         const transferId = `hb-dl-${r.cid || r.entityKey}`;
         const fromSource = r.encrypted ? 'Filecoin / IPFS (Sealed)' : 'IPFS Gateway';
         bridgeRef.current?.reportTransfer({
@@ -258,7 +258,7 @@ export function App() {
           direction: 'download',
           label: r.title,
           from: fromSource,
-          to: 'Local Disk (Haven OS Cache)',
+          to: 'Your device',
           loaded: 0,
           ...(r.sizeBytes ? { total: r.sizeBytes } : {}),
           status: 'active',
@@ -288,7 +288,7 @@ export function App() {
                     direction: 'download',
                     label: r.title,
                     from: fromSource,
-                    to: 'Local Disk (Haven OS Cache)',
+                    to: 'Your device',
                     loaded,
                     ...(total ? { total } : {}),
                     status: 'active',
@@ -311,7 +311,7 @@ export function App() {
             direction: 'download',
             label: r.title,
             from: fromSource,
-            to: 'Local Disk (Haven OS Cache)',
+            to: 'Your device',
             loaded: rawBytes.byteLength,
             total: rawBytes.byteLength,
             status: 'done',
@@ -351,7 +351,7 @@ export function App() {
       a.href = URL.createObjectURL(blob);
       a.download = r.title.replace(/[^\w.-]+/g, '_');
       a.click();
-      notify(`Downloaded ${r.title}${r.encrypted ? ' (decrypted)' : ''}.`);
+      notify(`Saved ${r.title} to your device${r.encrypted ? ' (unlocked as it downloaded)' : ''}.`);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Download failed');
     }
@@ -359,7 +359,7 @@ export function App() {
 
   const handleSeal = async () => {
     if (!file) return;
-    setBusyStep('Step 1: Computing SHA-256 & sealing…');
+    setBusyStep('Step 1: Preparing your file…');
     try {
       const s = await sealUploadFile(
         {
@@ -380,9 +380,9 @@ export function App() {
       );
       setSealed(s);
       setPublishedKey(null);
-      notify(`Sealed ${file.name} (${s.ciphertextBytes.byteLength.toLocaleString()} bytes).`);
+      notify(`Prepared ${file.name} (${s.ciphertextBytes.byteLength.toLocaleString()} bytes).`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Sealing failed');
+      notify(err instanceof Error ? err.message : 'Preparing the file failed');
     } finally {
       setBusyStep(null);
     }
@@ -391,17 +391,17 @@ export function App() {
   const handlePinSynapse = async () => {
     if (!sealed) return;
     if (!walletAddr || !providerRef.current) {
-      notify('Connect wallet first to pin to Filecoin Synapse.');
+      notify('Connect your wallet first to store the file online.');
       return;
     }
-    setBusyStep('Step 2: Pinning to Filecoin Onchain Cloud (Synapse)…');
+    setBusyStep('Step 2: Storing your file online…');
     const transferId = `hb-ul-${Date.now().toString(36)}`;
-    const uploadLabel = title || file?.name || 'Haven Release';
+    const uploadLabel = title || file?.name || 'Shared file';
     bridgeRef.current?.reportTransfer({
       id: transferId,
       direction: 'upload',
       label: uploadLabel,
-      from: 'The Haven Bay',
+      from: 'Share Files',
       to: 'Filecoin Synapse',
       loaded: 0,
       total: sealed.ciphertextBytes.byteLength,
@@ -418,7 +418,7 @@ export function App() {
             id: transferId,
             direction: 'upload',
             label: uploadLabel,
-            from: 'The Haven Bay',
+            from: 'Share Files',
             to: 'Filecoin Synapse',
             loaded,
             total,
@@ -431,7 +431,7 @@ export function App() {
             id: transferId,
             direction: 'upload',
             label: uploadLabel,
-            from: 'The Haven Bay',
+            from: 'Share Files',
             to: 'Filecoin Synapse',
             status: 'active',
             detail: m,
@@ -443,7 +443,7 @@ export function App() {
         id: transferId,
         direction: 'upload',
         label: uploadLabel,
-        from: 'The Haven Bay',
+        from: 'Share Files',
         to: 'Filecoin Synapse',
         loaded: sealed.ciphertextBytes.byteLength,
         total: sealed.ciphertextBytes.byteLength,
@@ -461,7 +461,7 @@ export function App() {
           })
           .catch(() => undefined);
       }
-      notify(`Pinned to Filecoin: ${res.pieceCid.slice(0, 16)}…`);
+      notify(`Stored online ✓ File ID ${res.pieceCid.slice(0, 16)}…`);
     } catch (err) {
       bridgeRef.current?.reportTransfer({
         id: transferId,
@@ -470,7 +470,7 @@ export function App() {
         status: 'error',
         detail: err instanceof Error ? err.message : 'Synapse upload failed',
       });
-      notify(err instanceof Error ? err.message : 'Synapse upload failed');
+      notify(err instanceof Error ? err.message : 'Storing online failed');
     } finally {
       setBusyStep(null);
     }
@@ -479,10 +479,10 @@ export function App() {
   const handlePublishArkiv = async () => {
     if (!sealed || !cid.trim()) return;
     if (!walletAddr || !providerRef.current) {
-      notify('Connect wallet first to publish to Arkiv OP L3.');
+      notify('Connect your wallet first to list the file on the shelf.');
       return;
     }
-    setBusyStep('Step 3: Publishing entity to Arkiv OP L3…');
+    setBusyStep('Step 3: Listing it on the shared shelf…');
     try {
       const res = await publishToArkiv({
         provider: providerRef.current,
@@ -493,10 +493,10 @@ export function App() {
         onStatus: (m) => setBusyStep(m),
       });
       setPublishedKey(res.entityKey);
-      notify(`Published to Arkiv L3! Entity ${res.entityKey.slice(0, 12)}…`);
+      notify(`It's on the shared shelf ✓`);
       await refresh();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Arkiv publish failed');
+      notify(err instanceof Error ? err.message : 'Listing on the shelf failed');
     } finally {
       setBusyStep(null);
     }
@@ -524,20 +524,20 @@ export function App() {
         <div className="bay-brand" onClick={() => setTab('browse')}>
           <ShipLogo />
           <div>
-            <h1>The Haven Bay</h1>
-            <div className="bay-tagline">The galaxy&apos;s most resilient Arkiv L3 &amp; Filecoin DataDAO tracker</div>
+            <h1>Share Files</h1>
+            <div className="bay-tagline">Send a file to the shared shelf — open to everyone, or locked for token holders</div>
           </div>
         </div>
 
         <nav className="bay-nav">
           <button className={tab === 'browse' ? 'active' : ''} onClick={() => setTab('browse')}>
-            Browse Releases ({releases.length})
+            Browse Files ({releases.length})
           </button>
           <button className={tab === 'upload' ? 'active' : ''} onClick={() => setTab('upload')}>
-            ▲ Upload / Seed
+            ▲ Share a File
           </button>
           <button className={tab === 'daos' ? 'active' : ''} onClick={() => setTab('daos')}>
-            DataDAO Trackers ({daos.length})
+            Locked Folders ({daos.length})
           </button>
           <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>
             Settings
@@ -545,7 +545,7 @@ export function App() {
         </nav>
 
         <div className="bay-status">
-          {osBridgeActive && <span className="bay-pill ok">● OS BRIDGE</span>}
+          {osBridgeActive && <span className="bay-pill ok" title="Connected to the desktop — unlocks are shared">● DESKTOP ✓</span>}
           <span className="bay-pill" title={config.arkivRpcUrl}>
             {config.arkivPreset.toUpperCase()}
             {blockNumber ? ` #${blockNumber}` : ''}
@@ -563,15 +563,15 @@ export function App() {
               <input
                 type="search"
                 className="bay-search-input"
-                placeholder="Search Haven releases, CIDs, creators, or DataDAO tokens…"
+                placeholder="Search titles, people, or tokens…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <button className="bay-btn" onClick={() => void refresh()}>
-                {scanning ? 'Scanning…' : '↻ Sync Arkiv'}
+                {scanning ? 'Looking…' : '↻ Sync'}
               </button>
               <button className="bay-btn bay-btn-primary" onClick={() => setTab('upload')}>
-                ▲ Upload New Release
+                ▲ Share a file
               </button>
             </div>
 
@@ -584,20 +584,20 @@ export function App() {
               ))}
               <label className="bay-check" style={{ marginLeft: 12 }}>
                 <input type="checkbox" checked={gatedOnly} onChange={(e) => setGatedOnly(e.target.checked)} />
-                Token-Gated DataDAOs Only
+                Locked folders only
               </label>
             </div>
 
-            {scanError && <div className="bay-alert">Arkiv RPC notice: {scanError}</div>}
+            {scanError && <div className="bay-alert">The file shelf said: {scanError}</div>}
 
             <table className="bay-table">
               <thead>
                 <tr>
                   <th style={{ width: 92 }}>Type</th>
-                  <th>Name / Magnet / CID</th>
+                  <th>Name</th>
                   <th style={{ width: 78 }}>Size</th>
-                  <th style={{ width: 130 }}>Gate / Standing</th>
-                  <th style={{ width: 112 }}>Uploader</th>
+                  <th style={{ width: 130 }}>Access</th>
+                  <th style={{ width: 112 }}>Shared by</th>
                   <th style={{ width: 138 }}>Actions</th>
                 </tr>
               </thead>
@@ -605,7 +605,7 @@ export function App() {
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="bay-empty">
-                      {scanning ? 'Querying Arkiv OP L3…' : 'No releases match your filter. Click "Upload / Seed" to publish one!'}
+                      {scanning ? 'Looking for shared files…' : 'Nothing matches. Share the first file from the “Share a File” tab!'}
                     </td>
                   </tr>
                 ) : (
@@ -621,24 +621,22 @@ export function App() {
                           <div className="bay-title-row">
                             <span className="bay-title">{r.title}</span>
                             {r.attested && (
-                              <span className="bay-skull" title="Verified token-holder attestation (payload.attn)">
-                                ☠ VIP Holder
+                              <span className="bay-skull" title="Shared by someone checked as a member of this folder">
+                                ✓ Member-checked
                               </span>
                             )}
                           </div>
                           <div className="bay-meta">
-                            {r.cid ? (
-                              <code className="bay-mono">haven://{r.cid.slice(0, 28)}…</code>
-                            ) : (
-                              <code className="bay-mono">arkiv:{r.entityKey.slice(0, 18)}…</code>
-                            )}
+                            <span className="bay-mono">
+                              ID …{r.cid ? r.cid.slice(-8) : r.entityKey.slice(-8)}
+                            </span>
                             {r.description && <span> · {r.description.slice(0, 72)}</span>}
                           </div>
                         </td>
                         <td className="bay-num">{fmtSize(r.sizeBytes)}</td>
                         <td>
                           {!r.gate ? (
-                            <span className="bay-tag pub">Public Commons</span>
+                            <span className="bay-tag pub">🌐 Open</span>
                           ) : unlocked ? (
                             <span className="bay-tag ok">🔓 Unlocked</span>
                           ) : (
@@ -646,14 +644,14 @@ export function App() {
                               className="bay-btn bay-btn-xs"
                               onClick={() => r.gate && void unlockGate(r.gate, r.epoch)}
                             >
-                              🔒 Unlock VetKD
+                              🔓 Unlock once
                             </button>
                           )}
                         </td>
                         <td className="bay-mono">{shortAddr(r.uploader)}</td>
                         <td className="bay-actions">
                           <button className="bay-btn bay-btn-xs" onClick={() => void handleDownload(r)}>
-                            ⬇ {r.encrypted ? 'Decrypt' : 'Get'}
+                            ⬇ {r.encrypted ? 'Get (unlocks)' : 'Get'}
                           </button>
                           <button
                             className="bay-btn bay-btn-xs"
@@ -663,7 +661,7 @@ export function App() {
                               notify(`Copied ${uri}`);
                             }}
                           >
-                            🧲 URI
+                            🧲 Copy link
                           </button>
                         </td>
                       </tr>
@@ -677,26 +675,27 @@ export function App() {
 
         {tab === 'upload' && (
           <div className="bay-panel">
-            <h2>Universal Haven Uploader &amp; Filecoin Seeder</h2>
+            <h2>Share a file — in three steps</h2>
             <p className="bay-sub">
-              Publish any file to the Haven L7 stack. Audio &amp; video releases immediately appear in{' '}
-              <strong>Haven Tunes 2000</strong>; dance packs appear in <strong>FeetOnFire</strong>; general files appear
-              in <strong>Haven Explorer</strong>.
+              <strong>1.</strong> Pick a file and name it. <strong>2.</strong> Choose who can open it.
+              {' '}<strong>3.</strong> We store it online and list it on the shared shelf — songs and videos
+              appear in <strong>Music &amp; Video</strong>, dance packs in the <strong>Dance Game</strong>,
+              other files in <strong>My Files</strong>.
             </p>
 
             <div className="bay-form">
-              <label>Target Category (`grp`)</label>
+              <label>What kind of file is it?</label>
               <select
                 value={grp}
                 onChange={(e) => setGrp(e.target.value as HavenUploadGroup)}
               >
-                <option value="haven.audio.full">Audio (`haven.audio.full` → Haven Tunes 2000)</option>
-                <option value="haven.video.full">Video (`haven.video.full` → Haven Tunes 2000)</option>
-                <option value="haven.game.dance.pack">Dance Pack (`haven.game.dance.pack` → FeetOnFire)</option>
-                <option value="haven.file.full">Archive / Document (`haven.file.full` → Haven Explorer)</option>
+                <option value="haven.audio.full">Song → Music &amp; Video</option>
+                <option value="haven.video.full">Video → Music &amp; Video</option>
+                <option value="haven.game.dance.pack">Dance pack → Dance Game</option>
+                <option value="haven.file.full">Other file → My Files</option>
               </select>
 
-              <label>File to Seed</label>
+              <label>Choose the file</label>
               <input
                 type="file"
                 onChange={(e) => {
@@ -715,47 +714,47 @@ export function App() {
                 }}
               />
 
-              <label>Release Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name of release" />
+              <label>Name it</label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give it a clear name" />
 
-              <label>Creator / Artist</label>
+              <label>Your name or handle</label>
               <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Creator handle or 0x…" />
 
-              <label>Collection / Album</label>
-              <input value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="Album, series, or DataDAO" />
+              <label>Series or folder (optional)</label>
+              <input value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="e.g. Friday Mixes" />
 
               <label>Tags</label>
               <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
 
-              <label>Description / NFO</label>
+              <label>Description (optional)</label>
               <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
 
-              <label>Access Gate</label>
+              <label>Who can open it?</label>
               <label className="bay-check">
                 <input type="checkbox" checked={gated} onChange={(e) => setGated(e.target.checked)} />
-                Encrypt (AES-256-GCM) &amp; Token-Gate via Haven-AOL VetKD IBE
+                Only people with a token — lock this file (pick the token below)
               </label>
 
               {gated && (
                 <>
-                  <label>EVM Gate Chain</label>
+                  <label>Token's network</label>
                   <select value={chainId} onChange={(e) => setChainId(Number(e.target.value))}>
                     {Object.values(CHAINS).map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} (eip155:{c.id})
+                        {c.name}
                       </option>
                     ))}
                   </select>
 
-                  <label>Token Contract</label>
+                  <label>Token address</label>
                   <input
                     className="bay-mono"
                     value={tokenAddress}
                     onChange={(e) => setTokenAddress(e.target.value)}
-                    placeholder="0x… ERC-20 or ERC-721"
+                    placeholder="Paste the token address (0x…)"
                   />
 
-                  <label>Threshold (wei)</label>
+                  <label>How many must they hold?</label>
                   <input className="bay-mono" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
                 </>
               )}
@@ -763,28 +762,28 @@ export function App() {
 
             <div className="bay-step-row">
               <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep)} onClick={() => void handleSeal()}>
-                1. {gated ? 'Encrypt & VetKD IBE-Wrap' : 'Hash & Prepare'}
+                1. {gated ? 'Lock & prepare' : 'Prepare file'}
               </button>
               <button className="bay-btn" disabled={!sealed || Boolean(busyStep)} onClick={() => void handlePinSynapse()}>
-                2. Pin to Filecoin (Synapse)
+                2. Store online
               </button>
               <button
                 className="bay-btn bay-btn-primary"
                 disabled={!sealed || !cid.trim() || Boolean(busyStep)}
                 onClick={() => void handlePublishArkiv()}
               >
-                3. Publish to Arkiv OP L3
+                3. List it on the shelf
               </button>
             </div>
 
             {sealed && (
               <div className="bay-form" style={{ marginTop: 10 }}>
-                <label>Filecoin / IPFS CID</label>
+                <label>Stored file ID</label>
                 <input
                   className="bay-mono"
                   value={cid}
                   onChange={(e) => setCid(e.target.value)}
-                  placeholder="Filled by Step 2 (Synapse) or paste existing pieceCID / IPFS CID"
+                  placeholder="Filled in by step 2 — or paste an existing file ID"
                 />
               </div>
             )}
@@ -792,26 +791,29 @@ export function App() {
             {busyStep && <div className="bay-alert info">{busyStep}</div>}
             {publishedKey && (
               <div className="bay-alert ok">
-                ✓ Live on Arkiv OP L3! Entity Key: <code className="bay-mono">{publishedKey}</code>
+                ✓ It&apos;s on the shared shelf! It should now show up in this desktop&apos;s apps.
               </div>
             )}
 
             {sealed && (
-              <pre className="bay-pre">{JSON.stringify(sealed.envelopePreview, null, 2)}</pre>
+              <details>
+                <summary style={{ cursor: 'pointer', fontSize: 12 }}>What&apos;s inside (technical details)</summary>
+                <pre className="bay-pre">{JSON.stringify(sealed.envelopePreview, null, 2)}</pre>
+              </details>
             )}
           </div>
         )}
 
         {tab === 'daos' && (
           <div className="bay-panel">
-            <h2>Active DataDAO Trackers ({daos.length})</h2>
+            <h2>Locked folders ({daos.length})</h2>
             <table className="bay-table">
               <thead>
                 <tr>
-                  <th>DataDAO</th>
-                  <th>Chain &amp; Token Contract</th>
+                  <th>Folder</th>
+                  <th>Token</th>
                   <th>Releases</th>
-                  <th>Standing</th>
+                  <th>You</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -819,7 +821,7 @@ export function App() {
                 {daos.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="bay-empty">
-                      No token-gated DataDAOs indexed on this RPC yet.
+                      No locked folders found yet.
                     </td>
                   </tr>
                 ) : (
@@ -854,7 +856,7 @@ export function App() {
                             })
                           }
                         >
-                          Unlock VetKD
+                          🔓 Unlock once
                         </button>
                       </td>
                     </tr>
@@ -867,9 +869,9 @@ export function App() {
 
         {tab === 'settings' && (
           <div className="bay-panel">
-            <h2>Tracker Network Settings</h2>
+            <h2>Settings (advanced)</h2>
             <div className="bay-form">
-              <label>Arkiv Preset</label>
+              <label>File shelf</label>
               <select
                 value={config.arkivPreset}
                 onChange={(e) => {
@@ -885,26 +887,26 @@ export function App() {
                   });
                 }}
               >
-                <option value="rabdi">Arkiv Rabdi Testnet (Default)</option>
-                <option value="localhost">Localhost (127.0.0.1:8545)</option>
-                <option value="custom">Custom RPC</option>
+                <option value="rabdi">Rabdi shelf (default)</option>
+                <option value="localhost">This computer (local)</option>
+                <option value="custom">Custom address</option>
               </select>
 
-              <label>Arkiv RPC URL</label>
+              <label>File shelf address</label>
               <input
                 className="bay-mono"
                 value={config.arkivRpcUrl}
                 onChange={(e) => updateConfig({ arkivPreset: 'custom', arkivRpcUrl: e.target.value })}
               />
 
-              <label>IPFS / Filecoin Gateway</label>
+              <label>File server gateway</label>
               <input
                 className="bay-mono"
                 value={config.ipfsGateway}
                 onChange={(e) => updateConfig({ ipfsGateway: e.target.value })}
               />
 
-              <label>Haven-AOL Canister</label>
+              <label>Unlock helper address</label>
               <input
                 className="bay-mono"
                 value={config.aolCanisterId}
@@ -913,7 +915,7 @@ export function App() {
             </div>
             <div className="bay-step-row">
               <button className="bay-btn bay-btn-primary" onClick={() => void refresh()}>
-                Save &amp; Rescan Arkiv
+                Save &amp; look again
               </button>
             </div>
           </div>
