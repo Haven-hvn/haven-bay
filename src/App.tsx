@@ -580,6 +580,7 @@ export function App() {
                 ref={searchRef}
                 className="bay-search-input"
                 placeholder="Search titles, people, or tokens…  ( / )"
+                aria-label="Search shared files"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
