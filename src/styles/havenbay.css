@@ -373,3 +373,8 @@ body,
   font-weight: 700;
   z-index: 99;
 }
+
+button:focus-visible {
+  outline: 2px dashed #92400e;
+  outline-offset: 2px;
+}
