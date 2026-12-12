@@ -697,7 +697,7 @@ export function App() {
                         <td className="bay-mono">{shortAddr(r.uploader)}</td>
                         <td className="bay-actions">
                           <button className="bay-btn bay-btn-xs" onClick={() => void handleDownload(r)}>
-                            ⬇ {r.encrypted ? 'Get (unlocks)' : 'Get'}
+                            ⬇ {r.encrypted ? 'Get & unlock' : 'Get'}
                           </button>
                           <button
                             className="bay-btn bay-btn-xs"
