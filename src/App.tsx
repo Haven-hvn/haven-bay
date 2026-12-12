@@ -704,7 +704,7 @@ export function App() {
                             onClick={() => {
                               const uri = `haven://${r.cid || r.entityKey}`;
                               void navigator.clipboard?.writeText(uri);
-                              notify(`Copied ${uri}`);
+                              notify('Link copied.');
                             }}
                           >
                             🧲 Copy link
