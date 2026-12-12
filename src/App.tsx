@@ -865,7 +865,7 @@ export function App() {
                 <tr>
                   <th>Folder</th>
                   <th>Token</th>
-                  <th>Releases</th>
+                  <th>Files</th>
                   <th>You</th>
                   <th>Action</th>
                 </tr>
@@ -945,7 +945,7 @@ export function App() {
                 }}
               >
                 <option value="rabdi">Rabdi shelf (default)</option>
-                <option value="localhost">This computer (local)</option>
+                <option value="localhost">This computer</option>
                 <option value="custom">Custom address</option>
               </select>
 
