@@ -62,6 +62,21 @@ export function App() {
   const [osBridgeActive, setOsBridgeActive] = useState(false);
   const bridgeRef = useRef<HavenOsBridgeClient | null>(null);
   const providerRef = useRef<Eip1193Provider | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  // '/' jumps to the browse search box (unless already typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (tab !== 'browse') return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab]);
 
   const [releases, setReleases] = useState<BayRelease[]>([]);
   const [daos, setDaos] = useState<DaoTrackerEntry[]>([]);
@@ -562,8 +577,9 @@ export function App() {
             <div className="bay-searchbar">
               <input
                 type="search"
+                ref={searchRef}
                 className="bay-search-input"
-                placeholder="Search titles, people, or tokens…"
+                placeholder="Search titles, people, or tokens…  ( / )"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
