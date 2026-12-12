@@ -863,7 +863,10 @@ export function App() {
                 {daos.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="bay-empty">
-                      No locked folders found yet.
+                      No locked folders found yet — they appear as people share locked files.{" "}
+                      <button type="button" className="bay-btn bay-btn-xs" onClick={() => void refresh()}>
+                        🔄 Look again
+                      </button>
                     </td>
                   </tr>
                 ) : (
