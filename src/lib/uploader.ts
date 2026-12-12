@@ -225,7 +225,7 @@ export async function pinToFilecoinSynapse(params: {
     source: 'haven-bay',
   });
   const total = params.bytes.byteLength;
-  params.onStatus?.(`Storing your file (${total.toLocaleString()} bytes)…`);
+  params.onStatus?.('Storing your file…');
   params.onProgress?.(0, total);
   const res = await synapse.storage.upload(params.bytes, {
     onProgress: (uploadedBytes: number) => {
