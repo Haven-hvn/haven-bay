@@ -623,8 +623,20 @@ export function App() {
                     return (
                       <tr key={r.entityKey}>
                         <td className="bay-cat">
-                          <strong>{r.category.toUpperCase()}</strong>
-                          <div className="bay-grp">{r.grp.replace('haven.', '')}</div>
+                          <strong>
+                            {r.category === 'audio'
+                              ? 'Song'
+                              : r.category === 'video'
+                                ? 'Video'
+                                : r.category === 'game'
+                                  ? 'Dance pack'
+                                  : r.category === 'file'
+                                    ? 'File'
+                                    : 'Other'}
+                          </strong>
+                          <div className="bay-grp" title={r.grp}>
+                            {r.grp.replace('haven.', '').replaceAll('.', ' · ')}
+                          </div>
                         </td>
                         <td>
                           <div className="bay-title-row">
