@@ -671,7 +671,7 @@ export function App() {
                             <span className="bay-title">{r.title}</span>
                             {r.attested && (
                               <span className="bay-skull" title="Shared by someone checked as a member of this folder">
-                                ✓ Member-checked
+                                ✓ Member
                               </span>
                             )}
                           </div>
