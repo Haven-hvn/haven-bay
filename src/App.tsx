@@ -579,7 +579,7 @@ export function App() {
               {(['all', 'audio', 'video', 'game', 'file'] as const).map((c) => (
                 <label key={c} className="bay-check">
                   <input type="radio" name="cat" checked={category === c} onChange={() => setCategory(c)} />
-                  {c === 'all' ? 'All' : c === 'game' ? 'Games / DDR Packs' : c.charAt(0).toUpperCase() + c.slice(1)}
+                  {c === 'all' ? 'All' : c === 'game' ? 'Dance packs' : c.charAt(0).toUpperCase() + c.slice(1)}
                 </label>
               ))}
               <label className="bay-check" style={{ marginLeft: 12 }}>
