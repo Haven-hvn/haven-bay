@@ -1192,7 +1192,13 @@ export function App() {
               />
             </div>
             <div className="bay-step-row">
-              <button className="bay-btn bay-btn-primary" onClick={() => void refresh()}>
+              <button
+                className="bay-btn bay-btn-primary"
+                onClick={() => {
+                  notify('Settings saved — looking for shared files again.');
+                  void refresh();
+                }}
+              >
                 Save &amp; look again
               </button>
             </div>
