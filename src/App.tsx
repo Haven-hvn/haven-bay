@@ -1119,7 +1119,8 @@ export function App() {
                       <td>
                         <button
                           className="bay-btn bay-btn-xs"
-                          disabled={unlockingId === d.gateId}
+                          disabled={unlockingId === d.gateId || Boolean(keyring[d.gateId])}
+                          title={keyring[d.gateId] ? 'This folder is unlocked on this device' : 'One wallet signature unlocks this folder everywhere'}
                           onClick={() =>
                             void unlockGate({
                               gateId: d.gateId,
@@ -1130,7 +1131,7 @@ export function App() {
                             })
                           }
                         >
-                          {unlockingId === d.gateId ? 'Unlocking…' : '🔓 Unlock once'}
+                          {unlockingId === d.gateId ? 'Unlocking…' : keyring[d.gateId] ? '🔓 Unlocked' : '🔓 Unlock once'}
                         </button>
                       </td>
                     </tr>
