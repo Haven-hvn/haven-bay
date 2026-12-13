@@ -85,6 +85,7 @@ export function App() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [keyring, setKeyring] = useState<Record<string, Uint8Array>>({});
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Upload state
@@ -254,6 +255,7 @@ export function App() {
       notify('This file has no stored copy attached yet.');
       return;
     }
+    setDownloadingId(r.entityKey);
     try {
       let key: Uint8Array | null = null;
       if (r.encrypted && r.gate) {
@@ -384,6 +386,8 @@ export function App() {
       notify(`Saved ${r.title} to your device${r.encrypted ? ' (unlocked as it downloaded)' : ''}.`);
     } catch (err) {
       notify(plainErr(err, 'Download failed'));
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -701,8 +705,8 @@ export function App() {
                         </td>
                         <td className="bay-mono">{shortAddr(r.uploader)}</td>
                         <td className="bay-actions">
-                          <button className="bay-btn bay-btn-xs" onClick={() => void handleDownload(r)}>
-                            ⬇ {r.encrypted ? 'Get & unlock' : 'Get'}
+                          <button className="bay-btn bay-btn-xs" disabled={downloadingId === r.entityKey} onClick={() => void handleDownload(r)}>
+                            ⬇ {downloadingId === r.entityKey ? 'Getting…' : r.encrypted ? 'Get & unlock' : 'Get'}
                           </button>
                           <button
                             className="bay-btn bay-btn-xs"
