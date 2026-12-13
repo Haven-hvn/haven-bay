@@ -59,6 +59,12 @@ export function App() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | ReleaseCategory>('all');
   const [gatedOnly, setGatedOnly] = useState(false);
+  // Rendered-row cap (the scan can return 500 releases); resets on filter change.
+  const ROW_PAGE = 250;
+  const [visibleCount, setVisibleCount] = useState(ROW_PAGE);
+  useEffect(() => {
+    setVisibleCount(ROW_PAGE);
+  }, [search, category, gatedOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [walletAddr, setWalletAddr] = useState<string | null>(null);
   const [osBridgeActive, setOsBridgeActive] = useState(false);
@@ -615,6 +621,8 @@ export function App() {
     });
   }, [category, gatedOnly, releases, search]);
 
+  const visibleRows = filtered.slice(0, visibleCount);
+
   // A locked file sealed without a valid token/threshold would be
   // encrypted under a key nobody can ever recover — block it up front.
   const gatedThreshold = threshold.trim() || '1';
@@ -726,7 +734,8 @@ export function App() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((r) => {
+                  <>
+                  {visibleRows.map((r) => {
                     const unlocked = r.gate ? Boolean(keyring[r.gate.gateId]) : true;
                     return (
                       <tr key={r.entityKey}>
@@ -782,10 +791,29 @@ export function App() {
                           </button>
                           <button
                             className="bay-btn bay-btn-xs"
-                            onClick={() => {
+                            onClick={async () => {
                               const uri = `haven://${r.cid || r.entityKey}`;
-                              void navigator.clipboard?.writeText(uri);
-                              notify('Link copied.');
+                              let copied = false;
+                              try {
+                                await navigator.clipboard.writeText(uri);
+                                copied = true;
+                              } catch {
+                                // Non-secure origins have no async Clipboard
+                                // API — fall back to a temporary textarea.
+                                try {
+                                  const ta = document.createElement('textarea');
+                                  ta.value = uri;
+                                  ta.style.position = 'fixed';
+                                  ta.style.opacity = '0';
+                                  document.body.appendChild(ta);
+                                  ta.select();
+                                  copied = document.execCommand('copy');
+                                  document.body.removeChild(ta);
+                                } catch {
+                                  copied = false;
+                                }
+                              }
+                              notify(copied ? 'Link copied.' : `Copy failed — the link is ${uri}`);
                             }}
                           >
                             🧲 Copy link
@@ -793,7 +821,18 @@ export function App() {
                         </td>
                       </tr>
                     );
-                  })
+                  })}
+                  {filtered.length > visibleRows.length && (
+                    <tr>
+                      <td colSpan={6} className="bay-empty">
+                        Showing {visibleRows.length} of {filtered.length} files.{' '}
+                        <button className="bay-btn bay-btn-xs" onClick={() => setVisibleCount((c) => c + ROW_PAGE)}>
+                          Show {Math.min(ROW_PAGE, filtered.length - visibleRows.length)} more
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                  </>
                 )}
               </tbody>
             </table>

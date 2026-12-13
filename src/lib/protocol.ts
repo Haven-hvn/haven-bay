@@ -1,6 +1,6 @@
 import { createPublicClient } from '@arkiv-network/sdk';
 import { rabdi } from '@arkiv-network/sdk/chains';
-import { startsWith } from '@arkiv-network/sdk/query';
+import { asc, startsWith } from '@arkiv-network/sdk/query';
 import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { IDL } from '@icp-sdk/core/candid';
 import { DerivedPublicKey, EncryptedVetKey, IbeCiphertext, TransportSecretKey, VetKey } from '@icp-sdk/vetkeys';
@@ -194,21 +194,42 @@ export async function scanArkivReleases(config: BayConfig): Promise<{
   try {
     const client = createPublicClient({ chain, transport: http(rpcUrl) });
     const blockPromise = client.getBlockNumber().catch(() => null);
-    const page = await client
-      .select({
-        $key: true,
-        $owner: true,
-        $creator: true,
-        $createdAt: true,
-        $attributes: true,
-        payload: true,
-      })
-      .where(startsWith('grp', 'haven.'))
-      .limit(150)
-      .fetch();
+    // Page through the whole haven. namespace (aligned with the desktop's
+    // 500-record scan cap) instead of one arbitrary first-150 page, which
+    // silently hid most of the shelf depending on key order.
+    const PAGE_SIZE = 100;
+    const MAX_ROWS = 500;
+    const rows: Record<string, unknown>[] = [];
+    const seenRowKeys = new Set<string>();
+    let offset = 0;
+    for (;;) {
+      const page = await client
+        .select({
+          $key: true,
+          $owner: true,
+          $creator: true,
+          $createdAt: true,
+          $attributes: true,
+          payload: true,
+        })
+        .where(startsWith('grp', 'haven.'))
+        .orderBy(asc('$key'))
+        .limit(PAGE_SIZE)
+        .offset(offset)
+        .fetch();
 
-    const rows = ((page as unknown as { entities?: Record<string, unknown>[] }).entities ??
-      (Array.isArray(page) ? page : [])) as Record<string, unknown>[];
+      const pageRows = ((page as unknown as { entities?: Record<string, unknown>[] }).entities ??
+        (Array.isArray(page) ? page : [])) as Record<string, unknown>[];
+      if (pageRows.length === 0) break;
+      for (const r of pageRows) {
+        const k = String(r.$key || r.key || `row-${rows.length}`);
+        if (seenRowKeys.has(k)) continue;
+        seenRowKeys.add(k);
+        rows.push(r);
+      }
+      offset += pageRows.length;
+      if (pageRows.length < PAGE_SIZE || rows.length >= MAX_ROWS) break;
+    }
     const blockNumber = await blockPromise;
 
     const releases: BayRelease[] = [];
