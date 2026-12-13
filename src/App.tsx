@@ -172,7 +172,11 @@ export function App() {
   refreshRef.current = refresh;
 
   useEffect(() => {
-    void refresh();
+    // Config changes on every Settings keystroke: debounce so typing a
+    // shelf address coalesces into one scan instead of one per character.
+    // (Manual refreshes and desktop entitiesChanged stay immediate.)
+    const t = window.setTimeout(() => void refresh(), 800);
+    return () => window.clearTimeout(t);
   }, [refresh]);
 
   // Haven OS cross-site bridge (haven-os:v1)
