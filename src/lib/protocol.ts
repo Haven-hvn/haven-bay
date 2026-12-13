@@ -3,7 +3,7 @@ import { rabdi } from '@arkiv-network/sdk/chains';
 import { startsWith } from '@arkiv-network/sdk/query';
 import { Actor, HttpAgent } from '@icp-sdk/core/agent';
 import { IDL } from '@icp-sdk/core/candid';
-import { DerivedPublicKey, EncryptedVetKey, TransportSecretKey } from '@icp-sdk/vetkeys';
+import { DerivedPublicKey, EncryptedVetKey, IbeCiphertext, TransportSecretKey, VetKey } from '@icp-sdk/vetkeys';
 import { createPublicClient as createEvmClient, formatUnits, http, type Address } from 'viem';
 import { decryptFileFee } from './fee';
 
@@ -88,6 +88,8 @@ export interface BayRelease {
     threshold: string;
   };
   gateJson?: Record<string, unknown>;
+  /** IBE-wrapped per-file key (Model B sealing), when the record carries one. */
+  ibeCiphertext?: string;
   epoch?: number;
   attested: boolean;
   tags: string[];
@@ -277,6 +279,11 @@ export async function scanArkivReleases(config: BayConfig): Promise<{
         encrypted: Boolean(gate || payload.encrypted || attrs.encrypted === 'true'),
         gate,
         gateJson: (payload.gateJson || payload.aol || payload.enc) as Record<string, unknown> | undefined,
+        ibeCiphertext:
+          (payload.gate as Record<string, unknown> | undefined)?.ibeCiphertext as string | undefined ||
+          ((payload.gate as Record<string, unknown> | undefined)?.encryptedAesKey as string | undefined) ||
+          ((payload.gateJson as Record<string, unknown> | undefined)?.encryptedAesKey as string | undefined) ||
+          ((payload.gateJson as Record<string, unknown> | undefined)?.ibeCiphertext as string | undefined),
         epoch: typeof payload.epoch === 'number' ? payload.epoch : undefined,
         attested: Boolean(attn && (attn.sig || attn.signature || attn.verified !== false)),
         tags: Array.isArray(payload.tags) ? payload.tags.map(String) : [],
@@ -416,8 +423,9 @@ export async function unlockGateStandalone(params: {
   tokenAddress: string;
   threshold: string;
   epoch?: number;
-}): Promise<{ epoch: number; rawKey: Uint8Array }> {
-  const epoch = params.epoch ?? Math.floor(Date.now() / 1000 / 86400);
+}): Promise<{ epoch: number; rawKey: Uint8Array; vetKey: VetKey }> {
+  // Canonical 30-day Haven-AOL epoch (see uploader.ts seal path).
+  const epoch = params.epoch ?? Math.floor(Date.now() / 1000 / 2592000);
   const typedData = {
     types: {
       EIP712Domain: [
@@ -476,7 +484,38 @@ export async function unlockGateStandalone(params: {
     new Uint8Array(res.Ok.identity),
   );
   const rawKey = new Uint8Array(await vetKey.deriveSymmetricKey('haven-aes-256-gcm', 32));
-  return { epoch, rawKey };
+  return { epoch, rawKey, vetKey };
+}
+
+/**
+ * Try to unwrap a Model-B per-file key (random KEK IBE-wrapped to the gate
+ * identity at seal time) with an unlocked VetKey. Returns null when there
+ * is no wrapped key or the unwrap fails — callers then fall back to the
+ * derived symmetric key (Model A files sealed with the derived KEK).
+ */
+export function vetKeyFromBase64(vetKeyBase64?: string): VetKey | undefined {
+  if (!vetKeyBase64) return undefined;
+  try {
+    const bin = atob(vetKeyBase64.trim());
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return VetKey.deserialize(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+export function tryUnwrapIbeKey(vetKey: VetKey, ibeCiphertextBase64?: string): Uint8Array | null {
+  if (!ibeCiphertextBase64) return null;
+  try {
+    const bin = atob(ibeCiphertextBase64.trim());
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const unwrapped = IbeCiphertext.deserialize(bytes).decrypt(vetKey);
+    return unwrapped && unwrapped.byteLength === 32 ? new Uint8Array(unwrapped) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function decryptBytesAesGcm(ciphertext: Uint8Array, rawKey: Uint8Array): Promise<Uint8Array> {

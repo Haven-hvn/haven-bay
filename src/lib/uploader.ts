@@ -96,7 +96,10 @@ async function tryIbeWrapKey(
     const res = await actor.vetkd_public_key();
     if ('Err' in res) return undefined;
     const dpk = DerivedPublicKey.deserialize(new Uint8Array(res.Ok));
-    const identityStr = `accessol:v3:${chainVariant}:${tokenAddress.toLowerCase()}:${threshold}:${epoch}`;
+    // Must match the canonical derivation input every reader uses
+    // (`accessol_v3:…` — underscore). The old `accessol:v3:` string produced
+    // IBE ciphertexts no unlocked VetKey could ever decrypt.
+    const identityStr = `accessol_v3:${chainVariant}:${tokenAddress.toLowerCase()}:${threshold}:${epoch}`;
     const idHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identityStr)));
     const ct = IbeCiphertext.encrypt(dpk, IbeIdentity.fromBytes(idHash), rawAesKey, IbeSeed.random());
     return toBase64(ct.serialize());
@@ -114,7 +117,25 @@ export async function sealUploadFile(
   const sha256Hex = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', plainBuf)));
   const mimeType = draft.file.type || 'application/octet-stream';
   const chainVariant = chainVariantFor(draft.chainId);
-  const epoch = Math.floor(Date.now() / 1000 / 86400);
+  // Canonical Haven-AOL v3 epoch: 30 days (canister EPOCH_LENGTH_SECONDS).
+  // This was previously 86400 (1 day): the resulting epoch (~20438) is far
+  // in the future of the canister's current epoch (~681), so every unlock
+  // of a bay-sealed gated file was rejected with InvalidEpoch.
+  const epoch = Math.floor(Date.now() / 1000 / 2592000);
+
+  // A gated file sealed without a valid token/threshold is encrypted under
+  // a random key that is then thrown away — permanently undecryptable.
+  // Refuse to seal instead of producing bricked files.
+  if (draft.gated) {
+    const tokenAddr = draft.tokenAddress.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(tokenAddr)) {
+      throw new Error('For a locked file, paste the token address (0x…) first — otherwise nobody could ever open it.');
+    }
+    const thresholdStr = draft.threshold.trim() || '1';
+    if (!/^\d+$/.test(thresholdStr) || BigInt(thresholdStr) <= 0n) {
+      throw new Error('For a locked file, "how many must they hold" must be a whole number above zero.');
+    }
+  }
 
   let ciphertextBytes: Uint8Array;
   let ivBase64: string | undefined;

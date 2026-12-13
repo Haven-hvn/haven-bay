@@ -6,7 +6,9 @@ import {
   loadBayConfig,
   saveBayConfig,
   scanArkivReleases,
+  tryUnwrapIbeKey,
   unlockGateStandalone,
+  vetKeyFromBase64,
   type BayConfig,
   type BayRelease,
   type DaoTrackerEntry,
@@ -88,6 +90,11 @@ export function App() {
   // for the same gate would otherwise both prompt for a signature.
   const keyringRef = useRef<Record<string, Uint8Array>>({});
   const unlockInFlightRef = useRef<Map<string, Promise<Uint8Array | null>>>(new Map());
+  // VetKeys per gate, kept alongside the derived key so Model-B files
+  // (random per-file KEK IBE-wrapped at seal time) can be unwrapped
+  // per download. The derived key is gate-scoped and cacheable; an
+  // unwrapped per-file key is NOT — it must never enter keyringRef.
+  const vetKeyByGateRef = useRef<Map<string, NonNullable<ReturnType<typeof vetKeyFromBase64>>>>(new Map());
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -229,10 +236,22 @@ export function App() {
     }
   };
 
-  const unlockGate = async (gate: NonNullable<BayRelease['gate']>, epoch?: number): Promise<Uint8Array | null> => {
-    if (keyringRef.current[gate.gateId]) return keyringRef.current[gate.gateId];
+  const unwrapForGate = (gateId: string, ibeCiphertext?: string): Uint8Array | null => {
+    if (!ibeCiphertext) return null;
+    const vetKey = vetKeyByGateRef.current.get(gateId);
+    return vetKey ? tryUnwrapIbeKey(vetKey, ibeCiphertext) : null;
+  };
+
+  const unlockGate = async (gate: NonNullable<BayRelease['gate']>, epoch?: number, ibeCiphertext?: string): Promise<Uint8Array | null> => {
+    const cached = keyringRef.current[gate.gateId];
+    if (cached) {
+      return unwrapForGate(gate.gateId, ibeCiphertext) ?? cached;
+    }
     const inFlight = unlockInFlightRef.current.get(gate.gateId);
-    if (inFlight) return inFlight;
+    if (inFlight) {
+      const derived = await inFlight;
+      return (derived && unwrapForGate(gate.gateId, ibeCiphertext)) || derived;
+    }
     const signingProvider = providerRef.current;
     const signingAddress = walletAddr;
     if (!signingAddress || !signingProvider) {
@@ -254,6 +273,8 @@ export function App() {
             threshold: gate.threshold,
             epoch,
           }));
+        const vk = vetKeyFromBase64(resolved.vetKeyBase64);
+        if (vk) vetKeyByGateRef.current.set(gate.gateId, vk);
         const bin = atob(resolved.rawKeyBase64);
         rawKey = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) rawKey[i] = bin.charCodeAt(i);
@@ -268,11 +289,14 @@ export function App() {
           epoch,
         });
         rawKey = res.rawKey;
+        vetKeyByGateRef.current.set(gate.gateId, res.vetKey);
       }
       keyringRef.current = { ...keyringRef.current, [gate.gateId]: rawKey };
       setKeyring((prev) => ({ ...prev, [gate.gateId]: rawKey }));
       notify('Unlocked! Locked files from that folder now open.');
-      return rawKey;
+      // Model-B files carry their own wrapped key: return the unwrapped
+      // per-file key for this download only (derived key stays cached).
+      return unwrapForGate(gate.gateId, ibeCiphertext) ?? rawKey;
     } catch (err) {
       notify(plainErr(err, 'Unlock failed'));
       return null;
@@ -294,7 +318,7 @@ export function App() {
     try {
       let key: Uint8Array | null = null;
       if (r.encrypted && r.gate) {
-        key = await unlockGate(r.gate, r.epoch);
+        key = await unlockGate(r.gate, r.epoch, r.ibeCiphertext);
         if (!key) return;
       }
       const cacheKey = r.cid
@@ -591,6 +615,15 @@ export function App() {
     });
   }, [category, gatedOnly, releases, search]);
 
+  // A locked file sealed without a valid token/threshold would be
+  // encrypted under a key nobody can ever recover — block it up front.
+  const gatedThreshold = threshold.trim() || '1';
+  const gatedInvalid =
+    gated &&
+    (!/^0x[0-9a-fA-F]{40}$/.test(tokenAddress.trim()) ||
+      !/^\d+$/.test(gatedThreshold) ||
+      BigInt(gatedThreshold) <= 0n);
+
   return (
     <div className="bay-app">
       <header className="bay-header">
@@ -853,12 +886,17 @@ export function App() {
 
                   <label htmlFor="bay-threshold">How many must they hold?</label>
                   <input id="bay-threshold" className="bay-mono" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+                  {gatedInvalid && (
+                    <p className="bay-alert" role="alert">
+                      For a locked file, paste the token address (0x…) and a whole-number amount above zero — otherwise nobody could ever open it.
+                    </p>
+                  )}
                 </>
               )}
             </div>
 
             <div className="bay-step-row">
-              <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep)} onClick={() => void handleSeal()}>
+              <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep) || gatedInvalid} onClick={() => void handleSeal()}>
                 1. {gated ? 'Lock & prepare' : 'Prepare file'}
               </button>
               <button className="bay-btn" disabled={!sealed || Boolean(busyStep)} onClick={() => void handlePinSynapse()}>
