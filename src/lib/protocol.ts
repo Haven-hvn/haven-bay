@@ -386,8 +386,7 @@ export async function buildAndInspectDaos(
   const list = Array.from(map.values()).sort((a, b) => b.itemCount - a.itemCount);
   if (!walletAddress) return list;
 
-  return Promise.all(
-    list.slice(0, 20).map(async (dao) => {
+  const inspectOne = async (dao: DaoTrackerEntry): Promise<DaoTrackerEntry> => {
       const chainMeta = CHAINS[dao.chainId];
       if (!chainMeta) return dao;
       try {
@@ -445,8 +444,17 @@ export async function buildAndInspectDaos(
       } catch {
         return dao;
       }
-    }),
-  );
+  };
+
+  // Batch 4 DAOs at a time: each inspection fans out several RPC reads,
+  // and 20-wide parallelism self-inflicts public-RPC rate limiting.
+  const top = list.slice(0, 20);
+  const inspected: DaoTrackerEntry[] = [];
+  for (let i = 0; i < top.length; i += 4) {
+    inspected.push(...(await Promise.all(top.slice(i, i + 4).map(inspectOne))));
+  }
+  // Restore the pre-inspection tail (beyond the top-20 inspection cap).
+  return [...inspected, ...list.slice(20)];
 }
 
 const AOL_IDL: IDL.InterfaceFactory = ({ IDL: idl }) =>
