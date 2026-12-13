@@ -128,6 +128,24 @@ export function App() {
   const [cid, setCid] = useState('');
   const [busyStep, setBusyStep] = useState<string | null>(null);
   const [publishedKey, setPublishedKey] = useState<string | null>(null);
+  const [dragOverFile, setDragOverFile] = useState(false);
+
+  // One path for the file picker and drag-and-drop: pick, prefill the name,
+  // and guess the kind — and invalidate any earlier seal, since a new file
+  // can't reuse the old one's prepared upload.
+  const pickFile = (f: File | null) => {
+    setFile(f);
+    if (f) {
+      if (!title) setTitle(f.name.replace(/\.[^.]+$/, ''));
+      if (f.type.startsWith('audio/')) setGrp('haven.audio.full');
+      else if (f.type.startsWith('video/')) setGrp('haven.video.full');
+      else if (f.name.endsWith('.zip') || f.name.endsWith('.sm') || f.name.endsWith('.ssc'))
+        setGrp('haven.game.dance.pack');
+      else setGrp('haven.file.full');
+    }
+    setSealed(null);
+    setPublishedKey(null);
+  };
 
   const plainErr = (err: unknown, fallback: string) => {
     const raw = err instanceof Error ? err.message : fallback;
@@ -911,24 +929,29 @@ export function App() {
               </select>
 
               <label htmlFor="bay-file">Choose the file</label>
-              <input
-                id="bay-file"
-                type="file"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] ?? null;
-                  setFile(f);
-                  if (f) {
-                    if (!title) setTitle(f.name.replace(/\.[^.]+$/, ''));
-                    if (f.type.startsWith('audio/')) setGrp('haven.audio.full');
-                    else if (f.type.startsWith('video/')) setGrp('haven.video.full');
-                    else if (f.name.endsWith('.zip') || f.name.endsWith('.sm') || f.name.endsWith('.ssc'))
-                      setGrp('haven.game.dance.pack');
-                    else setGrp('haven.file.full');
-                  }
-                  setSealed(null);
-                  setPublishedKey(null);
+              <div
+                className={`bay-dropzone${dragOverFile ? ' dragging' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverFile(true);
                 }}
-              />
+                onDragLeave={() => setDragOverFile(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverFile(false);
+                  pickFile(e.dataTransfer.files?.[0] ?? null);
+                }}
+              >
+                <span className="bay-dropzone-hint">
+                  📤 Drag a file here, or choose one below
+                  {file ? ` — ${file.name} (${fmtSize(file.size)})` : ''}
+                </span>
+                <input
+                  id="bay-file"
+                  type="file"
+                  onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
 
               <label htmlFor="bay-title">Name it</label>
               <input id="bay-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Give it a clear name" />

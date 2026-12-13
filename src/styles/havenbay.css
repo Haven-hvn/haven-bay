@@ -313,6 +313,27 @@ body,
   align-items: center;
 }
 
+.bay-dropzone {
+  border: 1px dashed #8b5a2b;
+  background: #fffaf3;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bay-dropzone.dragging {
+  border-color: #5c3d00;
+  background: #fff3cd;
+  outline: 2px solid #c9a236;
+  outline-offset: -2px;
+}
+
+.bay-dropzone-hint {
+  font-size: 11px;
+  color: #4a3a2c;
+}
+
 .bay-form input[type='text'],
 .bay-form input:not([type]),
 .bay-form select,
