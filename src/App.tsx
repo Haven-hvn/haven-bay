@@ -84,6 +84,7 @@ export function App() {
   const [blockNumber, setBlockNumber] = useState<number | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [keyring, setKeyring] = useState<Record<string, Uint8Array>>({});
+  const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Upload state
@@ -208,6 +209,7 @@ export function App() {
       notify('Connect your wallet first to unlock locked folders.');
       return null;
     }
+    setUnlockingId(gate.gateId);
     try {
       let rawKey: Uint8Array;
       if (bridgeRef.current?.connectedToHost) {
@@ -242,6 +244,8 @@ export function App() {
     } catch (err) {
       notify(plainErr(err, 'Unlock failed'));
       return null;
+    } finally {
+      setUnlockingId(null);
     }
   };
 
@@ -688,9 +692,10 @@ export function App() {
                           ) : (
                             <button
                               className="bay-btn bay-btn-xs"
+                              disabled={unlockingId === r.gate?.gateId}
                               onClick={() => r.gate && void unlockGate(r.gate, r.epoch)}
                             >
-                              🔓 Unlock once
+                              {unlockingId === r.gate?.gateId ? 'Unlocking…' : '🔓 Unlock once'}
                             </button>
                           )}
                         </td>
@@ -899,6 +904,7 @@ export function App() {
                       <td>
                         <button
                           className="bay-btn bay-btn-xs"
+                          disabled={unlockingId === d.gateId}
                           onClick={() =>
                             void unlockGate({
                               gateId: d.gateId,
@@ -909,7 +915,7 @@ export function App() {
                             })
                           }
                         >
-                          🔓 Unlock once
+                          {unlockingId === d.gateId ? 'Unlocking…' : '🔓 Unlock once'}
                         </button>
                       </td>
                     </tr>
