@@ -20,8 +20,11 @@ self.addEventListener('activate', (event) => {
 
 function parseRangeHeader(header, totalLength) {
   if (!header) {
-    const end = Math.min(totalLength - 1, DEFAULT_CHUNK_WINDOW - 1);
-    return { start: 0, end: Math.max(0, end), isPartial: false };
+    // No Range request: serve the FULL body with 200. Returning only the
+    // first chunk here (as this once did) truncates the file at 512KiB
+    // while claiming that short length as complete.
+    if (totalLength <= 0) return null;
+    return { start: 0, end: totalLength - 1, isPartial: false };
   }
   const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
   if (!match) return null;
