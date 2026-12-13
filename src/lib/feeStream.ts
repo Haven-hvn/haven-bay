@@ -641,6 +641,16 @@ export async function ensureFeeStreamServiceWorker(): Promise<boolean> {
  */
 export function registerFeeStreamSession(session: FeeStreamingSession): string {
   activeSessions.set(session.id, session);
+  // Bound live sessions (each pins a CEK + range-block cache); evict
+  // oldest — the currently-playing session is the most recent.
+  const MAX_ACTIVE_SESSIONS = 8;
+  while (activeSessions.size > MAX_ACTIVE_SESSIONS) {
+    const oldest = activeSessions.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = activeSessions.get(oldest);
+    activeSessions.delete(oldest);
+    evicted?.close();
+  }
   return `/__fee_stream/${encodeURIComponent(session.id)}`;
 }
 
