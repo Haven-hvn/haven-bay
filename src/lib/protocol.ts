@@ -221,14 +221,17 @@ export async function scanArkivReleases(config: BayConfig): Promise<{
       const pageRows = ((page as unknown as { entities?: Record<string, unknown>[] }).entities ??
         (Array.isArray(page) ? page : [])) as Record<string, unknown>[];
       if (pageRows.length === 0) break;
+      let added = 0;
       for (const r of pageRows) {
         const k = String(r.$key || r.key || `row-${rows.length}`);
         if (seenRowKeys.has(k)) continue;
         seenRowKeys.add(k);
         rows.push(r);
+        added++;
       }
       offset += pageRows.length;
-      if (pageRows.length < PAGE_SIZE || rows.length >= MAX_ROWS) break;
+      // Zero progress safeguard: a gateway ignoring offset must not loop.
+      if (pageRows.length < PAGE_SIZE || rows.length >= MAX_ROWS || added === 0) break;
     }
     const blockNumber = await blockPromise;
 
