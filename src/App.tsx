@@ -86,6 +86,46 @@ function loadBayUiState(): Partial<BayUiState> {
   }
 }
 
+const BAY_UPLOAD_DRAFT_KEY = 'haven-bay:upload-draft:v1';
+
+interface BayUploadDraft {
+  grp: HavenUploadGroup;
+  artist: string;
+  album: string;
+  description: string;
+  tagsText: string;
+  gated: boolean;
+  chainId: number;
+  tokenAddress: string;
+  threshold: string;
+}
+
+/** Resume an interrupted share draft (the laborious text fields; the picked
+ * file itself can't persist, and title is left to the filename prefill).
+ * Cleared on successful publish. Validated defensively. */
+function loadBayUploadDraft(): Partial<BayUploadDraft> {
+  try {
+    const raw = localStorage.getItem(BAY_UPLOAD_DRAFT_KEY);
+    if (!raw) return {};
+    const p = JSON.parse(raw) as Partial<BayUploadDraft>;
+    const out: Partial<BayUploadDraft> = {};
+    if (
+      p.grp === 'haven.audio.full' || p.grp === 'haven.video.full' ||
+      p.grp === 'haven.game.dance.pack' || p.grp === 'haven.file.full'
+    ) {
+      out.grp = p.grp;
+    }
+    for (const k of ['artist', 'album', 'description', 'tagsText', 'tokenAddress', 'threshold'] as const) {
+      if (typeof p[k] === 'string') out[k] = (p[k] as string).slice(0, 500);
+    }
+    if (typeof p.gated === 'boolean') out.gated = p.gated;
+    if (typeof p.chainId === 'number' && Number.isFinite(p.chainId) && p.chainId > 0) out.chainId = p.chainId;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export function App() {
   const [config, setConfig] = useState<BayConfig>(() => loadBayConfig());
   const [persistedUi] = useState<Partial<BayUiState>>(() => loadBayUiState());
@@ -155,18 +195,32 @@ export function App() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Upload state
+  // Upload state (draft fields resume after reload; see loadBayUploadDraft)
+  const [uploadDraft] = useState<Partial<BayUploadDraft>>(() => loadBayUploadDraft());
   const [file, setFile] = useState<File | null>(null);
-  const [grp, setGrp] = useState<HavenUploadGroup>('haven.audio.full');
+  const [grp, setGrp] = useState<HavenUploadGroup>(uploadDraft.grp ?? 'haven.audio.full');
   const [title, setTitle] = useState('');
-  const [artist, setArtist] = useState('');
-  const [album, setAlbum] = useState('');
-  const [description, setDescription] = useState('');
-  const [tagsText, setTagsText] = useState('haven, filecoin');
-  const [gated, setGated] = useState(false);
-  const [chainId, setChainId] = useState(8453);
-  const [tokenAddress, setTokenAddress] = useState('');
-  const [threshold, setThreshold] = useState('1');
+  const [artist, setArtist] = useState(uploadDraft.artist ?? '');
+  const [album, setAlbum] = useState(uploadDraft.album ?? '');
+  const [description, setDescription] = useState(uploadDraft.description ?? '');
+  const [tagsText, setTagsText] = useState(uploadDraft.tagsText ?? 'haven, filecoin');
+  const [gated, setGated] = useState(uploadDraft.gated ?? false);
+  const [chainId, setChainId] = useState(uploadDraft.chainId ?? 8453);
+  const [tokenAddress, setTokenAddress] = useState(uploadDraft.tokenAddress ?? '');
+  const [threshold, setThreshold] = useState(uploadDraft.threshold ?? '1');
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          BAY_UPLOAD_DRAFT_KEY,
+          JSON.stringify({ grp, artist, album, description, tagsText, gated, chainId, tokenAddress, threshold }),
+        );
+      } catch {
+        // ignore quota/unavailable storage
+      }
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [grp, artist, album, description, tagsText, gated, chainId, tokenAddress, threshold]);
   const [sealed, setSealed] = useState<SealedRelease | null>(null);
   const [cid, setCid] = useState('');
   const [busyStep, setBusyStep] = useState<string | null>(null);
@@ -704,6 +758,11 @@ export function App() {
         onStatus: (m) => setBusyStep(m),
       });
       setPublishedKey(res.entityKey);
+      try {
+        localStorage.removeItem(BAY_UPLOAD_DRAFT_KEY);
+      } catch {
+        // ignore unavailable storage
+      }
       notify(`It's on the shared shelf ✓`);
       await refresh();
     } catch (err) {
