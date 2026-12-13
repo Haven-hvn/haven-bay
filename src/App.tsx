@@ -88,7 +88,9 @@ export function App() {
 
   const [releases, setReleases] = useState<BayRelease[]>([]);
   const [daos, setDaos] = useState<DaoTrackerEntry[]>([]);
-  const [scanning, setScanning] = useState(false);
+  // Starts true: the first scan is debounced 800ms, and an empty shelf
+  // must not flash "share the first file" before it has even looked.
+  const [scanning, setScanning] = useState(true);
   const [blockNumber, setBlockNumber] = useState<number | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [keyring, setKeyring] = useState<Record<string, Uint8Array>>({});
