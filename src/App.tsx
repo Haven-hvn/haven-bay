@@ -479,6 +479,32 @@ export function App() {
     }
   };
 
+  // Snapshot of every input that changes the sealed output. If any of them
+  // change after sealing, the stored file ID no longer matches the sealed
+  // bytes — publishing would pair new metadata with old ciphertext.
+  const sealInputKey = JSON.stringify([
+    file?.name ?? null,
+    file?.size ?? null,
+    grp,
+    title,
+    artist,
+    album,
+    description,
+    tagsText,
+    gated,
+    chainId,
+    tokenAddress,
+    threshold,
+  ]);
+  const [sealedInputKey, setSealedInputKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (sealed && sealedInputKey !== null && sealedInputKey !== sealInputKey) {
+      setSealed(null);
+      setCid('');
+      setPublishedKey(null);
+    }
+  }, [sealInputKey, sealed, sealedInputKey]);
+
   const handleSeal = async () => {
     if (!file) return;
     setBusyStep('Step 1: Preparing your file…');
@@ -501,6 +527,8 @@ export function App() {
         config,
       );
       setSealed(s);
+      setSealedInputKey(sealInputKey);
+      setCid('');
       setPublishedKey(null);
       notify(`Prepared ${file.name} (${s.ciphertextBytes.byteLength.toLocaleString()} bytes).`);
     } catch (err) {
@@ -599,7 +627,7 @@ export function App() {
   };
 
   const handlePublishArkiv = async () => {
-    if (!sealed || !cid.trim()) return;
+    if (!sealed || !cid.trim() || publishedKey) return;
     if (!walletAddr || !providerRef.current) {
       notify('Connect your wallet first to list the file on the shelf.');
       return;
@@ -963,15 +991,15 @@ export function App() {
               <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep) || gatedInvalid || fileTooLarge} onClick={() => void handleSeal()}>
                 1. {gated ? 'Lock & prepare' : 'Prepare file'}
               </button>
-              <button className="bay-btn" disabled={!sealed || Boolean(busyStep)} onClick={() => void handlePinSynapse()}>
+              <button className="bay-btn" disabled={!sealed || Boolean(busyStep) || Boolean(publishedKey)} onClick={() => void handlePinSynapse()}>
                 2. Store online
               </button>
               <button
                 className="bay-btn bay-btn-primary"
-                disabled={!sealed || !cid.trim() || Boolean(busyStep)}
+                disabled={!sealed || !cid.trim() || Boolean(busyStep) || Boolean(publishedKey)}
                 onClick={() => void handlePublishArkiv()}
               >
-                3. List it on the shelf
+                {publishedKey ? '✓ Listed' : '3. List it on the shelf'}
               </button>
             </div>
 
