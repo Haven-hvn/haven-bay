@@ -104,6 +104,10 @@ export function App() {
   // per download. The derived key is gate-scoped and cacheable; an
   // unwrapped per-file key is NOT — it must never enter keyringRef.
   const vetKeyByGateRef = useRef<Map<string, NonNullable<ReturnType<typeof vetKeyFromBase64>>>>(new Map());
+  // Epoch of the cached derived key (and VetKey) per gate: a key unlocked
+  // for one 30-day epoch cannot decrypt files sealed under another, so
+  // epoch-mismatched requests must re-unlock instead of reusing it.
+  const keyringEpochRef = useRef<Map<string, number>>(new Map());
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -257,10 +261,12 @@ export function App() {
 
   const unlockGate = async (gate: NonNullable<BayRelease['gate']>, epoch?: number, ibeCiphertext?: string): Promise<Uint8Array | null> => {
     const cached = keyringRef.current[gate.gateId];
-    if (cached) {
+    const cachedEpoch = keyringEpochRef.current.get(gate.gateId);
+    if (cached && (epoch === undefined || cachedEpoch === epoch)) {
       return unwrapForGate(gate.gateId, ibeCiphertext) ?? cached;
     }
-    const inFlight = unlockInFlightRef.current.get(gate.gateId);
+    const flightKey = `${gate.gateId}:${epoch ?? 'current'}`;
+    const inFlight = unlockInFlightRef.current.get(flightKey);
     if (inFlight) {
       const derived = await inFlight;
       return (derived && unwrapForGate(gate.gateId, ibeCiphertext)) || derived;
@@ -288,6 +294,7 @@ export function App() {
           }));
         const vk = vetKeyFromBase64(resolved.vetKeyBase64);
         if (vk) vetKeyByGateRef.current.set(gate.gateId, vk);
+        keyringEpochRef.current.set(gate.gateId, resolved.epoch);
         const bin = atob(resolved.rawKeyBase64);
         rawKey = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) rawKey[i] = bin.charCodeAt(i);
@@ -303,6 +310,7 @@ export function App() {
         });
         rawKey = res.rawKey;
         vetKeyByGateRef.current.set(gate.gateId, res.vetKey);
+        keyringEpochRef.current.set(gate.gateId, res.epoch);
       }
       keyringRef.current = { ...keyringRef.current, [gate.gateId]: rawKey };
       setKeyring((prev) => ({ ...prev, [gate.gateId]: rawKey }));
@@ -314,11 +322,11 @@ export function App() {
       notify(plainErr(err, 'Unlock failed'));
       return null;
     } finally {
-      unlockInFlightRef.current.delete(gate.gateId);
+      unlockInFlightRef.current.delete(flightKey);
       setUnlockingId((cur) => (cur === gate.gateId ? null : cur));
     }
     })();
-    unlockInFlightRef.current.set(gate.gateId, promise);
+    unlockInFlightRef.current.set(flightKey, promise);
     return promise;
   };
 
