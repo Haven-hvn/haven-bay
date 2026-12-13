@@ -98,7 +98,18 @@ export class HttpRangeSource implements RandomAccessSource {
     if (resp.status !== 206 && resp.status !== 200) {
       throw new Error(`HTTP ${resp.status} reading range ${blockStart}-${blockEnd}`);
     }
-    const bytes = new Uint8Array(await resp.arrayBuffer());
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    if (resp.status === 200) {
+      // Server ignored the Range header and sent the whole body: only
+      // block 0 is addressable from it, and the whole body must never be
+      // cached as a "block". Later blocks fail so callers fall back to a
+      // plain full download instead of assembling corrupt bytes.
+      if (blockStart !== 0) {
+        throw new Error(`HTTP 200 instead of 206 reading range ${blockStart}-${blockEnd}`);
+      }
+      return buf.slice(0, blockEnd - blockStart + 1);
+    }
+    const bytes = buf.length > blockEnd - blockStart + 1 ? buf.slice(0, blockEnd - blockStart + 1) : buf;
     this.blockCache.set(blockIdx, bytes);
     while (this.blockCache.size > HTTP_MAX_CACHED_BLOCKS) {
       const oldest = this.blockCache.keys().next().value;
