@@ -84,6 +84,10 @@ export function App() {
   const [blockNumber, setBlockNumber] = useState<number | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [keyring, setKeyring] = useState<Record<string, Uint8Array>>({});
+  // Synchronous mirrors: state updates lag a render, so back-to-back unlocks
+  // for the same gate would otherwise both prompt for a signature.
+  const keyringRef = useRef<Record<string, Uint8Array>>({});
+  const unlockInFlightRef = useRef<Map<string, Promise<Uint8Array | null>>>(new Map());
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -129,17 +133,30 @@ export function App() {
     });
   }, []);
 
+  // Sequence guard: overlapping scans (mount + wallet change + desktop
+  // refresh broadcast) must not let an older, slower scan overwrite a newer one.
+  const refreshSeqRef = useRef(0);
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     setScanning(true);
     setScanError(null);
-    const res = await scanArkivReleases(config);
-    setScanning(false);
-    setBlockNumber(res.blockNumber);
-    if (res.error) setScanError(res.error);
-    setReleases(res.releases);
-    const inspected = await buildAndInspectDaos(res.releases, walletAddr);
-    setDaos(inspected);
+    try {
+      const res = await scanArkivReleases(config);
+      if (seq !== refreshSeqRef.current) return;
+      setBlockNumber(res.blockNumber);
+      if (res.error) setScanError(res.error);
+      setReleases(res.releases);
+      const inspected = await buildAndInspectDaos(res.releases, walletAddr);
+      if (seq !== refreshSeqRef.current) return;
+      setDaos(inspected);
+    } catch {
+      if (seq === refreshSeqRef.current) setScanError('scan failed');
+    } finally {
+      if (seq === refreshSeqRef.current) setScanning(false);
+    }
   }, [config, walletAddr]);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
 
   useEffect(() => {
     void refresh();
@@ -177,7 +194,15 @@ export function App() {
       const accs = Array.isArray(data) ? (data as string[]) : [];
       setWalletAddr(accs[0] ? accs[0].toLowerCase() : null);
     });
-    return () => offAcc();
+    // The desktop broadcasts every shelf refresh (and every publish from
+    // other apps): without this the browse list went stale until remount.
+    const offEntities = bridge.onEvent('entitiesChanged', () => {
+      void refreshRef.current();
+    });
+    return () => {
+      offAcc();
+      offEntities();
+    };
   }, [updateConfig]);
 
   const connectWallet = async () => {
@@ -205,12 +230,17 @@ export function App() {
   };
 
   const unlockGate = async (gate: NonNullable<BayRelease['gate']>, epoch?: number): Promise<Uint8Array | null> => {
-    if (keyring[gate.gateId]) return keyring[gate.gateId];
-    if (!walletAddr || !providerRef.current) {
+    if (keyringRef.current[gate.gateId]) return keyringRef.current[gate.gateId];
+    const inFlight = unlockInFlightRef.current.get(gate.gateId);
+    if (inFlight) return inFlight;
+    const signingProvider = providerRef.current;
+    const signingAddress = walletAddr;
+    if (!signingAddress || !signingProvider) {
       notify('Connect your wallet first to unlock locked folders.');
       return null;
     }
     setUnlockingId(gate.gateId);
+    const promise = (async (): Promise<Uint8Array | null> => {
     try {
       let rawKey: Uint8Array;
       if (bridgeRef.current?.connectedToHost) {
@@ -230,8 +260,8 @@ export function App() {
       } else {
         const res = await unlockGateStandalone({
           config,
-          provider: providerRef.current,
-          address: walletAddr,
+          provider: signingProvider,
+          address: signingAddress,
           chainId: gate.chainId,
           tokenAddress: gate.tokenAddress,
           threshold: gate.threshold,
@@ -239,6 +269,7 @@ export function App() {
         });
         rawKey = res.rawKey;
       }
+      keyringRef.current = { ...keyringRef.current, [gate.gateId]: rawKey };
       setKeyring((prev) => ({ ...prev, [gate.gateId]: rawKey }));
       notify('Unlocked! Locked files from that folder now open.');
       return rawKey;
@@ -246,8 +277,12 @@ export function App() {
       notify(plainErr(err, 'Unlock failed'));
       return null;
     } finally {
-      setUnlockingId(null);
+      unlockInFlightRef.current.delete(gate.gateId);
+      setUnlockingId((cur) => (cur === gate.gateId ? null : cur));
     }
+    })();
+    unlockInFlightRef.current.set(gate.gateId, promise);
+    return promise;
   };
 
   const handleDownload = async (r: BayRelease) => {
@@ -383,6 +418,10 @@ export function App() {
       a.href = URL.createObjectURL(blob);
       a.download = r.title.replace(/[^\w.-]+/g, '_');
       a.click();
+      // Release the blob URL once the download has had time to start;
+      // revoking immediately can cancel it in some browsers.
+      const objectUrl = a.href;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
       notify(`Saved ${r.title} to your device${r.encrypted ? ' (unlocked as it downloaded)' : ''}.`);
     } catch (err) {
       notify(plainErr(err, 'Download failed'));
@@ -603,7 +642,7 @@ export function App() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <button className="bay-btn" onClick={() => void refresh()}>
+              <button className="bay-btn" disabled={scanning} onClick={() => void refresh()}>
                 {scanning ? 'Looking…' : '↻ Look again'}
               </button>
               <button className="bay-btn bay-btn-primary" onClick={() => setTab('upload')}>
