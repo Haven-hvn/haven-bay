@@ -343,6 +343,23 @@ const ERC20_ABI = [
   },
 ] as const;
 
+// Inspection caches: token metadata is immutable and balances change
+// slowly, so repeat refreshes (mount, wallet change, desktop broadcasts)
+// should not re-issue 80 RPCs every time. Clients are reused per chain.
+const daoClientCache = new Map<number, ReturnType<typeof createEvmClient>>();
+const daoMetaCache = new Map<string, { name: string | null; symbol: string | null; decimals: number }>();
+const daoBalanceCache = new Map<string, { bal: bigint | null; decimals: number; at: number }>();
+const DAO_BALANCE_TTL_MS = 60_000;
+
+function evmClientFor(chainId: number) {
+  let client = daoClientCache.get(chainId);
+  if (!client) {
+    client = createEvmClient({ transport: http(CHAINS[chainId].rpcUrl) });
+    daoClientCache.set(chainId, client);
+  }
+  return client;
+}
+
 export async function buildAndInspectDaos(
   releases: BayRelease[],
   walletAddress: string | null,
@@ -374,17 +391,38 @@ export async function buildAndInspectDaos(
       const chainMeta = CHAINS[dao.chainId];
       if (!chainMeta) return dao;
       try {
-        const client = createEvmClient({ transport: http(chainMeta.rpcUrl) });
+        const client = evmClientFor(dao.chainId);
         const addr = dao.tokenAddress as Address;
-        const [name, symbol, decimals, bal] = await Promise.all([
-          client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'name' }).catch(() => null),
-          client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'symbol' }).catch(() => null),
-          client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'decimals' }).catch(() => 18),
-          client
+        const metaKey = `${dao.chainId}:${dao.tokenAddress.toLowerCase()}`;
+        let meta = daoMetaCache.get(metaKey);
+        if (!meta) {
+          const [nameRes, symbolRes, decimalsRes] = await Promise.allSettled([
+            client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'name' }),
+            client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'symbol' }),
+            client.readContract({ address: addr, abi: ERC20_ABI, functionName: 'decimals' }),
+          ]);
+          const nameVal = nameRes.status === 'fulfilled' && typeof nameRes.value === 'string' ? nameRes.value : null;
+          const symbolVal = symbolRes.status === 'fulfilled' && typeof symbolRes.value === 'string' ? symbolRes.value : null;
+          const decVal = decimalsRes.status === 'fulfilled' && typeof decimalsRes.value === 'number' ? decimalsRes.value : 18;
+          meta = { name: nameVal, symbol: symbolVal, decimals: decVal };
+          // Cache only on healthy responses (name resolved): a transient
+          // RPC failure must not pin fallback metadata for the session.
+          if (nameVal !== null) daoMetaCache.set(metaKey, meta);
+        }
+        const name = meta.name;
+        const symbol = meta.symbol;
+        const dec = meta.decimals;
+        const balanceKey = `${metaKey}:${walletAddress.toLowerCase()}`;
+        const cachedBal = daoBalanceCache.get(balanceKey);
+        let bal: bigint | null;
+        if (cachedBal && Date.now() - cachedBal.at < DAO_BALANCE_TTL_MS) {
+          bal = cachedBal.bal;
+        } else {
+          bal = await client
             .readContract({ address: addr, abi: ERC20_ABI, functionName: 'balanceOf', args: [walletAddress as Address] })
-            .catch(() => null),
-        ]);
-        const dec = typeof decimals === 'number' ? decimals : 18;
+            .catch(() => null);
+          daoBalanceCache.set(balanceKey, { bal, decimals: dec, at: Date.now() });
+        }
         let standing: DaoTrackerEntry['standing'] = 'unchecked';
         let balanceFormatted: string | undefined;
         if (bal != null) {
