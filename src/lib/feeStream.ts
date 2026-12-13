@@ -21,6 +21,15 @@ import { isFeeEnvelope } from './fee';
 const HTTP_BLOCK_SIZE = 256 * 1024; // 256 KiB aligned fetch blocks
 const HTTP_MAX_CACHED_BLOCKS = 24; // 6 MiB LRU cache per session
 
+/** Bound a fetch that has no caller signal (SW range reads, probes) so a
+ * blackholed gateway cannot hang playback setup forever. */
+function boundedSignal(signal: AbortSignal | undefined, ms: number): AbortSignal | undefined {
+  const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+  if (!timeout) return signal;
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 export class HttpRangeSource implements RandomAccessSource {
   readonly size: number;
   private readonly url: string;
@@ -43,7 +52,7 @@ export class HttpRangeSource implements RandomAccessSource {
       // Single-byte Range probe works even on gateways that omit Accept-Ranges on HEAD
       const resp = await fetch(url, {
         headers: { ...headers, Range: 'bytes=0-0' },
-        signal,
+        signal: boundedSignal(signal, 10_000),
       });
       if (resp.status !== 206) return null;
       const cr = resp.headers.get('content-range');
@@ -93,7 +102,7 @@ export class HttpRangeSource implements RandomAccessSource {
     const blockEnd = Math.min(this.size - 1, blockStart + HTTP_BLOCK_SIZE - 1);
     const resp = await fetch(this.url, {
       headers: { ...this.headers, Range: `bytes=${blockStart}-${blockEnd}` },
-      signal,
+      signal: boundedSignal(signal, 30_000),
     });
     if (resp.status !== 206 && resp.status !== 200) {
       throw new Error(`HTTP ${resp.status} reading range ${blockStart}-${blockEnd}`);
