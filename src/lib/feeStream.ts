@@ -637,14 +637,16 @@ function ensureMessageListener(): void {
   });
 }
 
-/** Registers `/fee-stream-sw.js` once and resolves true when ready to intercept. */
+/** Registers `fee-stream-sw.js` (beside this page, subpath-safe) once and resolves true when ready to intercept. */
 export async function ensureFeeStreamServiceWorker(): Promise<boolean> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return false;
   ensureMessageListener();
   if (!swReadyPromise) {
     swReadyPromise = (async () => {
       try {
-        const reg = await navigator.serviceWorker.register('/fee-stream-sw.js', { scope: '/' });
+        const reg = await navigator.serviceWorker.register(
+          new URL('fee-stream-sw.js', document.baseURI).href,
+        );
         await navigator.serviceWorker.ready;
         return Boolean(reg.active || navigator.serviceWorker.controller);
       } catch {
