@@ -150,6 +150,7 @@ export function App() {
     setVisibleCount(ROW_PAGE);
   }, [search, category, gatedOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
+
   const [walletAddr, setWalletAddr] = useState<string | null>(null);
   const [osBridgeActive, setOsBridgeActive] = useState(false);
   const bridgeRef = useRef<HavenOsBridgeClient | null>(null);
@@ -299,6 +300,15 @@ export function App() {
     // (Manual refreshes and desktop entitiesChanged stay immediate.)
     const t = window.setTimeout(() => void refresh(), 800);
     return () => window.clearTimeout(t);
+  }, [refresh]);
+
+  // Reconnect recovery (standalone especially): rescan as soon as the
+  // browser comes back online instead of waiting for a manual refresh.
+  // Embedded, the desktop's own rescan also arrives via entitiesChanged.
+  useEffect(() => {
+    const onOnline = () => void refresh();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
 
   // Haven OS cross-site bridge (haven-os:v1)
