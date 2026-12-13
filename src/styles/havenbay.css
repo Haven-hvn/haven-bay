@@ -291,6 +291,7 @@ body,
   background: #f6f1ee;
   border: 1px solid #d2b9a6;
   padding: 14px 16px;
+  overflow-x: auto;
 }
 
 .bay-panel h2 {
