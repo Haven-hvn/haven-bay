@@ -54,12 +54,55 @@ function ShipLogo() {
   );
 }
 
+const BAY_UI_STORAGE_KEY = 'haven-bay:ui:v1';
+
+interface BayUiState {
+  tab: Tab;
+  search: string;
+  category: 'all' | ReleaseCategory;
+  gatedOnly: boolean;
+}
+
+/** Resume the last Browse view (tab/search/filters) across reloads — the
+ * desktop session restore remounts this app fresh. Validated defensively. */
+function loadBayUiState(): Partial<BayUiState> {
+  try {
+    const raw = localStorage.getItem(BAY_UI_STORAGE_KEY);
+    if (!raw) return {};
+    const p = JSON.parse(raw) as Partial<BayUiState>;
+    const out: Partial<BayUiState> = {};
+    if (p.tab === 'browse' || p.tab === 'upload' || p.tab === 'daos' || p.tab === 'settings') out.tab = p.tab;
+    if (typeof p.search === 'string') out.search = p.search.slice(0, 200);
+    if (
+      p.category === 'all' || p.category === 'audio' || p.category === 'video' ||
+      p.category === 'game' || p.category === 'file' || p.category === 'other'
+    ) {
+      out.category = p.category;
+    }
+    if (typeof p.gatedOnly === 'boolean') out.gatedOnly = p.gatedOnly;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export function App() {
   const [config, setConfig] = useState<BayConfig>(() => loadBayConfig());
-  const [tab, setTab] = useState<Tab>('browse');
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<'all' | ReleaseCategory>('all');
-  const [gatedOnly, setGatedOnly] = useState(false);
+  const [persistedUi] = useState<Partial<BayUiState>>(() => loadBayUiState());
+  const [tab, setTab] = useState<Tab>(persistedUi.tab ?? 'browse');
+  const [search, setSearch] = useState(persistedUi.search ?? '');
+  const [category, setCategory] = useState<'all' | ReleaseCategory>(persistedUi.category ?? 'all');
+  const [gatedOnly, setGatedOnly] = useState(persistedUi.gatedOnly ?? false);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(BAY_UI_STORAGE_KEY, JSON.stringify({ tab, search, category, gatedOnly }));
+      } catch {
+        // ignore quota/unavailable storage
+      }
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [tab, search, category, gatedOnly]);
   // Rendered-row cap (the scan can return 500 releases); resets on filter change.
   const ROW_PAGE = 250;
   const [visibleCount, setVisibleCount] = useState(ROW_PAGE);
