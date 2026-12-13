@@ -462,7 +462,11 @@ export function App() {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = r.title.replace(/[^\w.-]+/g, '_');
+      // Some browsers ignore clicks on detached anchors; attach for the
+      // click and remove right after (URL revoked 10s later below).
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       // Release the blob URL once the download has had time to start;
       // revoking immediately can cancel it in some browsers.
       const objectUrl = a.href;
