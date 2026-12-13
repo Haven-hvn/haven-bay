@@ -725,7 +725,7 @@ export function App() {
         </nav>
 
         <div className="bay-status">
-          {osBridgeActive ? <span className="bay-pill ok" title="Connected to the desktop — unlocks are shared">● DESKTOP ✓</span> : <span className="bay-pill" title="You're viewing this app on its own. Open it inside Desktop 98 and your wallet and unlocks are shared with the other apps.">○ desktop link off</span>}
+          {osBridgeActive ? <span className="bay-pill ok" title="Connected to the desktop — unlocks are shared">● DESKTOP ✓</span> : <a className="bay-pill" href="https://web3-desktop.pinme.dev/?app=haven-bay" target="_blank" rel="noopener noreferrer" title="You're viewing this app on its own. Open it inside Desktop 98 and your wallet and unlocks are shared with the other apps.">○ desktop link off ↗</a>}
           <span className="bay-pill" title={config.arkivRpcUrl}>
             {config.arkivPreset.toUpperCase()}
             {blockNumber ? ` #${blockNumber}` : ''}
@@ -1042,7 +1042,26 @@ export function App() {
             {busyStep && <div className="bay-alert info" role="status">{busyStep}</div>}
             {publishedKey && (
               <div className="bay-alert ok" role="status">
-                ✓ It&apos;s on the shared shelf! It should now show up in this desktop&apos;s apps.
+                ✓ It&apos;s on the shared shelf! It should now show up in this desktop&apos;s apps.{' '}
+                <button
+                  type="button"
+                  className="bay-btn bay-btn-xs bay-btn-primary"
+                  onClick={() => {
+                    // Embedded: ask the desktop to open My Files beside this
+                    // window. Standalone: open Desktop 98 there instead of
+                    // leaving the user to hunt for the new shelf entry.
+                    if (osBridgeActive && window.parent !== window && document.referrer) {
+                      window.parent.postMessage(
+                        { type: 'HAVEN_OS_OPEN_APP', appId: 'explorer' },
+                        new URL(document.referrer).origin,
+                      );
+                    } else {
+                      window.open('https://web3-desktop.pinme.dev/?app=explorer', '_blank', 'noopener,noreferrer');
+                    }
+                  }}
+                >
+                  See it in My Files →
+                </button>
               </div>
             )}
 
