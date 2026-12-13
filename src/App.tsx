@@ -16,6 +16,7 @@ import {
   type ReleaseCategory,
 } from './lib/protocol';
 import {
+  MAX_UPLOAD_BYTES,
   pinToFilecoinSynapse,
   publishToArkiv,
   sealUploadFile,
@@ -637,6 +638,7 @@ export function App() {
     (!/^0x[0-9a-fA-F]{40}$/.test(tokenAddress.trim()) ||
       !/^\d+$/.test(gatedThreshold) ||
       BigInt(gatedThreshold) <= 0n);
+  const fileTooLarge = Boolean(file && file.size > MAX_UPLOAD_BYTES);
 
   return (
     <div className="bay-app">
@@ -940,8 +942,13 @@ export function App() {
               )}
             </div>
 
+            {fileTooLarge && (
+              <p className="bay-alert" role="alert">
+                That file is over the 256 MB sharing limit — pick a smaller file.
+              </p>
+            )}
             <div className="bay-step-row">
-              <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep) || gatedInvalid} onClick={() => void handleSeal()}>
+              <button className="bay-btn bay-btn-primary" disabled={!file || Boolean(busyStep) || gatedInvalid || fileTooLarge} onClick={() => void handleSeal()}>
                 1. {gated ? 'Lock & prepare' : 'Prepare file'}
               </button>
               <button className="bay-btn" disabled={!sealed || Boolean(busyStep)} onClick={() => void handlePinSynapse()}>

@@ -108,11 +108,20 @@ async function tryIbeWrapKey(
   }
 }
 
+/** Hard cap for in-browser sealing (whole-file buffering). Matches the
+ * shared media cache's max single entry so sealed files stay playable. */
+export const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
+
 export async function sealUploadFile(
   draft: UploadDraft,
   uploaderAddress: string | null,
   config: BayConfig,
 ): Promise<SealedRelease> {
+  // Check before reading: sealing buffers the whole file (plus copies),
+  // so an oversized pick must be refused from its declared size alone.
+  if (draft.file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`That file is ${Math.round(draft.file.size / (1024 * 1024))} MB — the limit for sharing here is 256 MB.`);
+  }
   const plainBuf = await draft.file.arrayBuffer();
   const sha256Hex = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', plainBuf)));
   const mimeType = draft.file.type || 'application/octet-stream';
