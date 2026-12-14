@@ -148,6 +148,18 @@ export function App() {
       window.removeEventListener('pagehide', write);
     };
   }, [tab, search, category, gatedOnly]);
+
+  // Tab title follows the active tab (standalone tab-spotting).
+  useEffect(() => {
+    document.title =
+      tab === 'upload'
+        ? 'Share a File — Share Files'
+        : tab === 'daos'
+          ? 'Locked Folders — Share Files'
+          : tab === 'settings'
+            ? 'Settings — Share Files'
+            : 'Share Files — send a file to the shared shelf';
+  }, [tab]);
   // Rendered-row cap (the scan can return 500 releases); resets on filter change.
   const ROW_PAGE = 250;
   const [visibleCount, setVisibleCount] = useState(ROW_PAGE);
