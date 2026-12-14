@@ -1160,10 +1160,13 @@ export function App() {
                     value={tokenAddress}
                     onChange={(e) => setTokenAddress(e.target.value)}
                     placeholder="Paste the token address (0x…)"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                   />
 
                   <label htmlFor="bay-threshold">How many must they hold?</label>
-                  <input id="bay-threshold" className="bay-mono" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+                  <input id="bay-threshold" className="bay-mono" inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
                   {gatedInvalid && (
                     <p className="bay-alert" role="alert">
                       For a locked file, paste the token address (0x…) and a whole-number amount above zero — otherwise nobody could ever open it.
