@@ -311,6 +311,48 @@ export function App() {
     return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
 
+  // Per-tab scroll restoration: saves .bay-main scrollTop (debounced) and
+  // restores it once per tab activation after the scan settles, so a reload
+  // or session-restore remount returns to the same place in a long list.
+  const mainRef = useRef<HTMLElement | null>(null);
+  const scrollRestoredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const key = `haven-bay:scroll:${tab}`;
+    let t: number | undefined;
+    const save = () => {
+      try {
+        sessionStorage.setItem(key, String(Math.round(el.scrollTop)));
+      } catch {
+        // ignore unavailable storage
+      }
+    };
+    const onScroll = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(save, 200);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      window.clearTimeout(t);
+      save();
+    };
+  }, [tab]);
+  useEffect(() => {
+    if (scanning || scrollRestoredForRef.current === tab) return;
+    scrollRestoredForRef.current = tab;
+    try {
+      const saved = Number(sessionStorage.getItem(`haven-bay:scroll:${tab}`));
+      const el = mainRef.current;
+      if (el && Number.isFinite(saved) && saved > 0 && el.scrollTop === 0) {
+        el.scrollTop = saved;
+      }
+    } catch {
+      // ignore unavailable storage
+    }
+  }, [tab, scanning]);
+
   // Haven OS cross-site bridge (haven-os:v1)
   useEffect(() => {
     const bridge = registerHavenOsBridge({ appId: 'haven-bay' });
@@ -848,7 +890,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="bay-main">
+      <main className="bay-main" ref={mainRef}>
         {tab === 'browse' && (
           <>
             <div className="bay-searchbar">
