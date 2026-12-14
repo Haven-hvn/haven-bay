@@ -134,14 +134,19 @@ export function App() {
   const [category, setCategory] = useState<'all' | ReleaseCategory>(persistedUi.category ?? 'all');
   const [gatedOnly, setGatedOnly] = useState(persistedUi.gatedOnly ?? false);
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const write = () => {
       try {
         localStorage.setItem(BAY_UI_STORAGE_KEY, JSON.stringify({ tab, search, category, gatedOnly }));
       } catch {
         // ignore quota/unavailable storage
       }
-    }, 300);
-    return () => window.clearTimeout(t);
+    };
+    const t = window.setTimeout(write, 300);
+    window.addEventListener('pagehide', write);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('pagehide', write);
+    };
   }, [tab, search, category, gatedOnly]);
   // Rendered-row cap (the scan can return 500 releases); resets on filter change.
   const ROW_PAGE = 250;
