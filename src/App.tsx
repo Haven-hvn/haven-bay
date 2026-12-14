@@ -340,8 +340,10 @@ export function App() {
       t = window.setTimeout(save, 200);
     };
     el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', save);
     return () => {
       el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', save);
       window.clearTimeout(t);
       save();
     };
