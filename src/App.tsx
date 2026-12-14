@@ -210,7 +210,7 @@ export function App() {
   const [tokenAddress, setTokenAddress] = useState(uploadDraft.tokenAddress ?? '');
   const [threshold, setThreshold] = useState(uploadDraft.threshold ?? '1');
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const write = () => {
       try {
         localStorage.setItem(
           BAY_UPLOAD_DRAFT_KEY,
@@ -219,8 +219,15 @@ export function App() {
       } catch {
         // ignore quota/unavailable storage
       }
-    }, 300);
-    return () => window.clearTimeout(t);
+    };
+    const t = window.setTimeout(write, 300);
+    // Flush on pagehide: closing the tab inside the debounce window must
+    // not lose the draft fields typed seconds ago.
+    window.addEventListener('pagehide', write);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('pagehide', write);
+    };
   }, [grp, artist, album, description, tagsText, gated, chainId, tokenAddress, threshold]);
   const [sealed, setSealed] = useState<SealedRelease | null>(null);
   const [cid, setCid] = useState('');
