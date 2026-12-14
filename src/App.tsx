@@ -1086,7 +1086,23 @@ export function App() {
         )}
 
         {tab === 'upload' && (
-          <div className="bay-panel">
+          <div
+            className="bay-panel"
+            onPaste={(e) => {
+              // Paste-to-attach (screenshots land on the clipboard as files);
+              // text pastes into the name/tag fields still win when present.
+              const f = e.clipboardData.files?.[0];
+              if (!f) return;
+              const target = e.target as HTMLElement;
+              const typingText =
+                target instanceof HTMLTextAreaElement ||
+                target.isContentEditable ||
+                (target instanceof HTMLInputElement && target.type === 'text');
+              if (typingText && e.clipboardData.getData('text/plain')) return;
+              e.preventDefault();
+              pickFile(f);
+            }}
+          >
             <h2>Share a file — in three steps</h2>
             <p className="bay-sub">
               <strong>1.</strong> Pick a file and name it. <strong>2.</strong> Choose who can open it.
@@ -1123,7 +1139,7 @@ export function App() {
                 }}
               >
                 <span className="bay-dropzone-hint">
-                  📤 Drag a file here, or choose one below
+                  📤 Drag or paste a file here, or choose one below
                   {file ? ` — ${file.name} (${fmtSize(file.size)})` : ''}
                 </span>
                 <input
