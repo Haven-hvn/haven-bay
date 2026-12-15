@@ -397,7 +397,9 @@ body,
   z-index: 99;
 }
 
-button:focus-visible {
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
   outline: 2px dashed #92400e;
   outline-offset: 2px;
 }
