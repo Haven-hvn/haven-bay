@@ -30,6 +30,20 @@ html {
   border: 2px solid #f6f1ee;
 }
 
+::selection {
+  background: #c9a236;
+  color: #1a1207;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
 html,
 body,
 #root {
