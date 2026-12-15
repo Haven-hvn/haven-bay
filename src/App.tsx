@@ -61,6 +61,7 @@ interface BayUiState {
   search: string;
   category: 'all' | ReleaseCategory;
   gatedOnly: boolean;
+  visibleCount: number;
 }
 
 /** Resume the last Browse view (tab/search/filters) across reloads — the
@@ -80,6 +81,9 @@ function loadBayUiState(): Partial<BayUiState> {
       out.category = p.category;
     }
     if (typeof p.gatedOnly === 'boolean') out.gatedOnly = p.gatedOnly;
+    if (typeof p.visibleCount === 'number' && Number.isFinite(p.visibleCount) && p.visibleCount >= 1 && p.visibleCount <= 100000) {
+      out.visibleCount = Math.floor(p.visibleCount);
+    }
     return out;
   } catch {
     return {};
@@ -133,10 +137,14 @@ export function App() {
   const [search, setSearch] = useState(persistedUi.search ?? '');
   const [category, setCategory] = useState<'all' | ReleaseCategory>(persistedUi.category ?? 'all');
   const [gatedOnly, setGatedOnly] = useState(persistedUi.gatedOnly ?? false);
+  // Rendered-row cap (the scan can return 500 releases); resets on filter
+  // change. Persisted so a restored scroll position lands on real content.
+  const ROW_PAGE = 250;
+  const [visibleCount, setVisibleCount] = useState(persistedUi.visibleCount ?? ROW_PAGE);
   useEffect(() => {
     const write = () => {
       try {
-        localStorage.setItem(BAY_UI_STORAGE_KEY, JSON.stringify({ tab, search, category, gatedOnly }));
+        localStorage.setItem(BAY_UI_STORAGE_KEY, JSON.stringify({ tab, search, category, gatedOnly, visibleCount }));
       } catch {
         // ignore quota/unavailable storage
       }
@@ -147,7 +155,7 @@ export function App() {
       window.clearTimeout(t);
       window.removeEventListener('pagehide', write);
     };
-  }, [tab, search, category, gatedOnly]);
+  }, [tab, search, category, gatedOnly, visibleCount]);
 
   // Tab title follows the active tab (standalone tab-spotting).
   useEffect(() => {
@@ -160,10 +168,14 @@ export function App() {
             ? 'Settings — Share Files'
             : 'Share Files — send a file to the shared shelf';
   }, [tab]);
-  // Rendered-row cap (the scan can return 500 releases); resets on filter change.
-  const ROW_PAGE = 250;
-  const [visibleCount, setVisibleCount] = useState(ROW_PAGE);
+  // Reset the row cap on filter change — but not on mount, or the restored
+  // cap (and the scroll position paired with it) would be wiped instantly.
+  const firstFilterRunRef = useRef(true);
   useEffect(() => {
+    if (firstFilterRunRef.current) {
+      firstFilterRunRef.current = false;
+      return;
+    }
     setVisibleCount(ROW_PAGE);
   }, [search, category, gatedOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
