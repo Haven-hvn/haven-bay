@@ -938,6 +938,7 @@ export function App() {
                 className="bay-search-input"
                 placeholder="Search titles, people, or tokens…  ( / )"
                 aria-label="Search shared files"
+                aria-keyshortcuts="/"
                 enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
